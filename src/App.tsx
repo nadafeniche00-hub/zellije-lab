@@ -51,18 +51,21 @@ import { CodexModal } from './components/CodexModal';
 import { ArchitectureCampaign } from './components/ArchitectureCampaign';
 import { SoukStore } from './components/SoukStore';
 import { GuessPatternGame } from './components/GuessPatternGame';
+import { SagaMapMode } from './components/SagaMapMode';
+import { ProceduralMonumentArt } from './components/ProceduralMonumentArt';
+import { ACHIEVEMENTS, SagaMapNode } from './game/sagaData';
 import { LangCode, TRANSLATIONS } from './i18n/translations';
 import { AttractorConfig, AttractorFalloff, DEFAULT_ATTRACTOR_CONFIG } from './geometry/attractor';
 import { polygonBounds, polygonToSvgPath } from './geometry/polygonOps';
 
-type ScreenTab = 'campaign' | 'challenge' | 'atelier' | 'souk';
+type ScreenTab = 'saga' | 'campaign' | 'challenge' | 'atelier' | 'souk';
 type ChallengeSubMode = 'pick-place' | 'guess';
 type ViewMode = '2d' | '3d';
 type BrushMode = 'single' | 'mirror4' | 'radial' | 'family';
 
 export const App: React.FC = () => {
   const [lang, setLang] = useState<LangCode>('en');
-  const [screen, setScreen] = useState<ScreenTab>('campaign');
+  const [screen, setScreen] = useState<ScreenTab>('saga');
   const [challengeSubMode, setChallengeSubMode] = useState<ChallengeSubMode>('pick-place');
   const t = TRANSLATIONS[lang];
   const [patternId, setPatternId] = useState<PatternId>('khatam-salib');
@@ -383,6 +386,41 @@ export const App: React.FC = () => {
     }));
   };
 
+  const handleNodeConquered = (node: SagaMapNode) => {
+    setProgress((prev) => {
+      const nextNodes = prev.conqueredNodeIds.includes(node.id)
+        ? prev.conqueredNodeIds
+        : [...prev.conqueredNodeIds, node.id];
+      const nextPotions = prev.unlockedPotionIds.includes(node.rewardPotionId)
+        ? prev.unlockedPotionIds
+        : [...prev.unlockedPotionIds, node.rewardPotionId];
+
+      const nextAch = new Set(prev.unlockedAchievementIds);
+      let bonusDirhams = 0;
+      const grant = (achId: string) => {
+        if (!nextAch.has(achId)) {
+          nextAch.add(achId);
+          const def = ACHIEVEMENTS.find((a) => a.id === achId);
+          if (def) bonusDirhams += def.rewardDirhams;
+        }
+      };
+
+      if (nextNodes.includes('node-volubilis')) grant('ach-spolia');
+      if (nextPotions.length >= 3) grant('ach-alchemist');
+      if (nextNodes.includes('node-sale-corsair')) grant('ach-corsair');
+      if (nextNodes.includes('node-hassan-ii')) grant('ach-golden-furmah');
+
+      return {
+        ...prev,
+        dirhams: prev.dirhams + node.rewardDirhams + bonusDirhams,
+        xp: prev.xp + node.rewardXp,
+        conqueredNodeIds: nextNodes,
+        unlockedPotionIds: nextPotions,
+        unlockedAchievementIds: Array.from(nextAch),
+      };
+    });
+  };
+
   const handleGuessReward = (dirhams: number, xp: number, isCorrect: boolean) => {
     if (isCorrect) {
       playCoinSound(muted);
@@ -558,6 +596,13 @@ export const App: React.FC = () => {
 
         <nav className="mode-tabs" aria-label="Primary navigation">
           <button
+            className={`mode-tab ${screen === 'saga' ? 'active' : ''}`}
+            onClick={() => setScreen('saga')}
+          >
+            <Compass size={14} />
+            Saga Map
+          </button>
+          <button
             className={`mode-tab ${screen === 'campaign' ? 'active' : ''}`}
             onClick={() => setScreen('campaign')}
           >
@@ -620,6 +665,18 @@ export const App: React.FC = () => {
           </button>
         </div>
       </header>
+
+      {screen === 'saga' && (
+        <SagaMapMode
+          conqueredNodeIds={progress.conqueredNodeIds}
+          unlockedPotionIds={progress.unlockedPotionIds}
+          unlockedAchievementIds={progress.unlockedAchievementIds}
+          onNodeConquered={handleNodeConquered}
+          onSoundSnap={() => playTileSnapSound(3, muted)}
+          onSoundMiss={() => playMissSound(muted)}
+          onSoundVictory={() => playVictoryChord(muted)}
+        />
+      )}
 
       {screen === 'campaign' && (
         <ArchitectureCampaign
@@ -824,11 +881,9 @@ export const App: React.FC = () => {
           <section className="stage-card">
             {screen === 'challenge' && (
               <div className="commission-strip">
-                <img
-                  src={activeCommission.imageUrl}
-                  alt={activeCommission.title}
-                  className="commission-thumb"
-                />
+                <div className="commission-thumb" style={{ overflow: 'hidden' }}>
+                  <ProceduralMonumentArt patternId={activeCommission.patternId} variant="fountain" />
+                </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--brass-dark)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                     Active Architectural Commission · {activeCommission.city}

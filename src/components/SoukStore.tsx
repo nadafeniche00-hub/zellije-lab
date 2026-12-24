@@ -10,6 +10,7 @@ import {
   StoreToolItem,
 } from '../game/gameData';
 import { UiStrings } from '../i18n/translations';
+import { ProceduralMonumentArt } from './ProceduralMonumentArt';
 
 interface SoukStoreProps {
   progress: PlayerProgress;
@@ -37,7 +38,9 @@ export const SoukStore: React.FC<SoukStoreProps> = ({
   return (
     <div className="souk-shell">
       <div className="souk-hero">
-        <img src="/assets/artisan-souk.jpg" alt="Fez Artisan Zellige Souk" className="souk-hero-img" />
+        <div className="souk-hero-img">
+          <ProceduralMonumentArt patternId="khatam-rosette" variant="souk" skyTop="#1a120c" skyBottom="#3b2718" />
+        </div>
         <div className="souk-hero-scrim" />
         <div className="souk-hero-content">
           <div>

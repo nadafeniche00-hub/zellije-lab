@@ -6,6 +6,7 @@ import {
   PlayerProgress,
 } from '../game/gameData';
 import { UiStrings } from '../i18n/translations';
+import { ProceduralMonumentArt } from './ProceduralMonumentArt';
 
 interface ArchitectureCampaignProps {
   progress: PlayerProgress;
@@ -48,8 +49,11 @@ export const ArchitectureCampaign: React.FC<ArchitectureCampaignProps> = ({
               key={c.id}
               className={`monument-card ${isRestored ? 'restored' : ''} ${isActive ? 'active' : ''}`}
             >
-              <div className="monument-arch-window">
-                <img src={c.imageUrl} alt={c.title} className="monument-img" />
+              <div className="monument-arch-window" style={{ padding: 0 }}>
+                <ProceduralMonumentArt
+                  patternId={c.patternId}
+                  variant={c.id.includes('fountain') ? 'fountain' : c.id.includes('palace') || c.id.includes('hassan') ? 'palace' : 'courtyard'}
+                />
                 <div className="monument-arch-overlay" />
                 <div className="monument-city-tag">
                   <span>{c.city}</span>

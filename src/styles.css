@@ -1723,3 +1723,49 @@ input[type='range'] {
   flex-direction: column;
   gap: 8px;
 }
+
+/* Saga Map Mode */
+.saga-status-bar {
+  background: var(--indigo);
+  border: 1.5px solid var(--brass);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  color: var(--parchment);
+}
+
+.saga-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+}
+
+.saga-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 1020px) {
+  .saga-map-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.map-frame {
+  border: 2px solid var(--brass);
+  outline: 1px solid rgba(229, 198, 135, 0.3);
+  outline-offset: -5px;
+  background: #102335;
+  overflow: hidden;
+}
+
+.morocco-map-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}

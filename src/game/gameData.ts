@@ -350,6 +350,9 @@ export interface PlayerProgress {
   ownedFrameIds: string[];
   tools: Record<StoreToolItem['id'], number>;
   stlExportsCount: number;
+  conqueredNodeIds: string[];
+  unlockedPotionIds: string[];
+  unlockedAchievementIds: string[];
 }
 
 export const INITIAL_PROGRESS: PlayerProgress = {
@@ -364,6 +367,9 @@ export const INITIAL_PROGRESS: PlayerProgress = {
     'royal-seal': 1,
   },
   stlExportsCount: 0,
+  conqueredNodeIds: [],
+  unlockedPotionIds: [],
+  unlockedAchievementIds: [],
 };
 
 const STORAGE_KEY = 'zellije-lab-game-progress-v1';
