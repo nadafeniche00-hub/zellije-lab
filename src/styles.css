@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'Maghribi Assile';
+  src: url('/fonts/MaghribiAssile-Regular.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --tadelakt: #f4ece0;
   --tadelakt-deep: #e7d9c2;
@@ -45,21 +53,23 @@ h3,
 }
 
 .font-arabic {
-  font-family: 'Aref Ruqaa', 'Amiri', Georgia, serif;
-  font-weight: 700;
+  font-family: 'Maghribi Assile', 'Aref Ruqaa', 'Amiri', Georgia, serif;
+  font-weight: 400;
   letter-spacing: 0;
+  line-height: 1.45;
 }
 
 [dir='rtl'] body,
 [dir='rtl'] .app-shell {
-  font-family: 'Amiri', 'Plus Jakarta Sans', Georgia, serif;
+  font-family: 'Maghribi Assile', 'Amiri', 'Plus Jakarta Sans', Georgia, serif;
 }
 
 [dir='rtl'] h1,
 [dir='rtl'] h2,
 [dir='rtl'] h3,
 [dir='rtl'] .font-display {
-  font-family: 'Aref Ruqaa', 'Reem Kufi', 'Amiri', Georgia, serif;
+  font-family: 'Maghribi Assile', 'Aref Ruqaa', 'Amiri', Georgia, serif;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
