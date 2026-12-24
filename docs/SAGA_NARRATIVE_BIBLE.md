@@ -46,7 +46,33 @@ Both versions share the **exact same geometric engine and historical timeline**,
 
 ---
 
-## 4. Production Pipeline (Using Tools Already on This Machine)
+## 5. Locked 2D Vertical Slice Scope (v1 Prototype)
+
+**Format:** 2D Side-Scrolling Medina & Courtyard Explorer (walk, inspect, extract primer materials, trigger **Drag-and-Place** Zellige terminals) + **Dual-Timeline Switch** (2026 Medina Architect ↔ 1630s Salé Corsair).
+
+### Beat Sheet — Vertical Slice (15-Minute Playable Loop)
+1. **Prologue · Medina 2026 (Cyberpunk Alley & Atelier)**
+   - **Action:** Walk left/right through a 2026 Moroccan Medina alley (hanging cables, solar *fanous* relays, tadelakt walls). Inspect a crumbling wall tagged for demolition.
+   - **Trigger:** Activate the **Lattice Visor** (switches scene into glowing NURBS wireframe + attractor field). A hidden non-periodic golden shard pulses inside the mortar → neural feedback pulls the Architect into the Lattice.
+2. **Scene 1 · Volubilis Quarry (Roman Roots — *Spolia*)**
+   - **Action:** Wake beside Roman *opus tessellatum* ruins. Walk and harvest **3 Primer Materials**: *Limestone Lime*, *Red Atlas Clay*, and *Cobalt Oxide*.
+   - **Mini-Puzzle (Drag-and-Place):** Re-cut Roman square tesserae into the first 8-pointed *Khatam* & *Salib* interlocking tiles.
+3. **Scene 2 · Timeline Flash — Salé Harbor (1630s Corsair)**
+   - **Action:** Brief playable switch to the **Bou Regreg Corsair** inspecting a wall fountain near **Medersa Marinid of Salé**.
+   - **Mechanic:** Rotate/drag a brass *Khatam* wind-rose overlay onto the fountain's zellige to reveal an Atlantic coordinate cipher—proving the Architect and Corsair are decoding the same geometric system.
+4. **Scene 3 · Early Fez Kiln (Boss Drag-and-Place Terminal)**
+   - **Action:** Load extracted primer materials into the Fez kiln, glaze the *furmah* pieces, and complete the **Drag-and-Place Zellige Keystone Wall** to stabilize the Lattice and claim **Fragment 1 of the Golden Furmah**.
+   - **Physical Bridge:** Completing the vertical slice unlocks the **Golden Furmah `.stl`** for immediate glue-free printing on the **Bambu Lab P1S**.
+
+### Out of Scope for v1 (Deferred to Phase 2 / UE5)
+- Full 3D Unreal Engine 5 open-world navigation & Lumen/Nanite environments (will reuse `cpp-engine/` NURBS plugin later).
+- Acts III–V full campaigns (Marrakesh Colonnade, Full Salé Sea Raids, Hassan II Mosque Finale).
+- Voice acting & complex combat trees.
+
+---
+
+## 6. Production Pipeline (Phase 2 — Unreal Engine 5 + Adobe XD)
+
 
 1. **Core Geometry Kernel (`cpp-engine/` → Unreal Engine 5 C++ Plugin):**
    - Our existing C++20 `nurbs.cpp`, `procedural_zellige.cpp`, and `surface_mapper.cpp` can be wrapped directly into an **Unreal Engine 5 C++ Module** feeding `UDynamicMeshComponent` / `UProceduralMeshComponent` in real time!
