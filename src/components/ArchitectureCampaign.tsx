@@ -5,17 +5,20 @@ import {
   ArchitecturalCommission,
   PlayerProgress,
 } from '../game/gameData';
+import { UiStrings } from '../i18n/translations';
 
 interface ArchitectureCampaignProps {
   progress: PlayerProgress;
   activeCommissionId: string;
   onStartCommission: (commission: ArchitecturalCommission) => void;
+  t: UiStrings;
 }
 
 export const ArchitectureCampaign: React.FC<ArchitectureCampaignProps> = ({
   progress,
   activeCommissionId,
   onStartCommission,
+  t,
 }) => {
   const completedCount = progress.completedCommissionIds.length;
   const totalCount = ARCHITECTURAL_COMMISSIONS.length;
@@ -24,20 +27,15 @@ export const ArchitectureCampaign: React.FC<ArchitectureCampaignProps> = ({
     <div className="campaign-shell">
       <div className="arch-banner">
         <div className="arch-banner-text">
-          <div className="arch-eyebrow">ROYAL ARCHITECTURAL COMMISSIONS · المشاريع المعمارية</div>
-          <h2 className="arch-banner-title">Restore Morocco&apos;s Iconic Monuments</h2>
-          <p className="arch-banner-sub">
-            Select a historic courtyard, wall fountain, or palace archway. Restore its traditional
-            zellige mosaic to earn <strong>Dirhams (◈)</strong>, unlock rare mineral glazes in the
-            Souk, and export the restored commission as a glue-free <strong>Bambu P1S</strong> PLA
-            mosaic.
-          </p>
+          <div className="arch-eyebrow">{t.campaignEyebrow}</div>
+          <h2 className="arch-banner-title">{t.campaignTitle}</h2>
+          <p className="arch-banner-sub">{t.campaignSub}</p>
         </div>
         <div className="arch-progress-medallion">
           <div className="medallion-num">
             {completedCount}/{totalCount}
           </div>
-          <div className="medallion-label">Monuments Restored</div>
+          <div className="medallion-label">{t.monumentsRestored}</div>
         </div>
       </div>
 
@@ -62,7 +60,7 @@ export const ArchitectureCampaign: React.FC<ArchitectureCampaignProps> = ({
                 {isRestored && (
                   <div className="monument-restored-seal">
                     <CheckCircle2 size={14} />
-                    <span>RESTORED</span>
+                    <span>{t.restoredBadge}</span>
                   </div>
                 )}
               </div>
@@ -99,7 +97,7 @@ export const ArchitectureCampaign: React.FC<ArchitectureCampaignProps> = ({
                     onClick={() => onStartCommission(c)}
                   >
                     {isRestored ? <Sparkles size={14} /> : <Hammer size={14} />}
-                    <span>{isRestored ? 'Replay Restoration' : 'Restore Monument'}</span>
+                    <span>{isRestored ? t.replayRestoration : t.restoreMonument}</span>
                   </button>
                 </div>
               </div>

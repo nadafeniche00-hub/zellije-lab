@@ -45,8 +45,44 @@ h3,
 }
 
 .font-arabic {
-  font-family: 'Amiri', Georgia, serif;
+  font-family: 'Aref Ruqaa', 'Amiri', Georgia, serif;
   font-weight: 700;
+  letter-spacing: 0;
+}
+
+[dir='rtl'] body,
+[dir='rtl'] .app-shell {
+  font-family: 'Amiri', 'Plus Jakarta Sans', Georgia, serif;
+}
+
+[dir='rtl'] h1,
+[dir='rtl'] h2,
+[dir='rtl'] h3,
+[dir='rtl'] .font-display {
+  font-family: 'Aref Ruqaa', 'Reem Kufi', 'Amiri', Georgia, serif;
+  letter-spacing: 0;
+}
+
+.lang-switcher {
+  display: inline-flex;
+  border: 1px solid var(--brass);
+  background: rgba(9, 18, 28, 0.65);
+}
+
+.lang-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(250, 245, 235, 0.8);
+  padding: 5px 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lang-btn.active {
+  background: var(--brass);
+  color: #161008;
 }
 
 /* Authentic Geometric Zellige Frieze Strip */

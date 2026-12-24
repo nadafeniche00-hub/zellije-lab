@@ -9,6 +9,7 @@ import {
   StoreGlazeItem,
   StoreToolItem,
 } from '../game/gameData';
+import { UiStrings } from '../i18n/translations';
 
 interface SoukStoreProps {
   progress: PlayerProgress;
@@ -17,6 +18,7 @@ interface SoukStoreProps {
   onBuyFrame: (item: StoreFrameItem) => void;
   onEquipFrame: (item: StoreFrameItem) => void;
   onBuyTool: (item: StoreToolItem) => void;
+  t: UiStrings;
 }
 
 type StoreTab = 'glazes' | 'frames' | 'tools';
@@ -28,6 +30,7 @@ export const SoukStore: React.FC<SoukStoreProps> = ({
   onBuyFrame,
   onEquipFrame,
   onBuyTool,
+  t,
 }) => {
   const [tab, setTab] = useState<StoreTab>('glazes');
 
@@ -39,16 +42,13 @@ export const SoukStore: React.FC<SoukStoreProps> = ({
         <div className="souk-hero-content">
           <div>
             <div className="arch-eyebrow" style={{ color: '#e5c687' }}>
-              SOUK AL-MAÂLEM · سوق المعلم
+              {t.soukEyebrow}
             </div>
-            <h2 className="souk-hero-title">Fez Royal Artisan Marketplace</h2>
-            <p className="souk-hero-sub">
-              Trade your earned Dirhams for rare kiln-fired mineral glazes, architectural backing
-              tray materials, and master brass tools.
-            </p>
+            <h2 className="souk-hero-title">{t.soukTitle}</h2>
+            <p className="souk-hero-sub">{t.soukSub}</p>
           </div>
           <div className="souk-treasury-box">
-            <span className="treasury-label">ATELIER TREASURY</span>
+            <span className="treasury-label">{t.atelierTreasury}</span>
             <span className="treasury-val">
               <Coins size={18} color="#e5c687" />
               ◈ {progress.dirhams}
@@ -63,21 +63,21 @@ export const SoukStore: React.FC<SoukStoreProps> = ({
           onClick={() => setTab('glazes')}
         >
           <Palette size={15} />
-          Rare Mineral Glazes ({progress.ownedGlazeIds.length}/{STORE_GLAZES.length})
+          {t.tabGlazes} ({progress.ownedGlazeIds.length}/{STORE_GLAZES.length})
         </button>
         <button
           className={`souk-tab ${tab === 'frames' ? 'active' : ''}`}
           onClick={() => setTab('frames')}
         >
           <Layers size={15} />
-          Architectural Tray Frames ({progress.ownedFrameIds.length}/{STORE_FRAMES.length})
+          {t.tabFrames} ({progress.ownedFrameIds.length}/{STORE_FRAMES.length})
         </button>
         <button
           className={`souk-tab ${tab === 'tools' ? 'active' : ''}`}
           onClick={() => setTab('tools')}
         >
           <Wrench size={15} />
-          Maâlem Tools &amp; Boosts
+          {t.tabTools}
         </button>
       </div>
 

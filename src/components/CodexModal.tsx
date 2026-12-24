@@ -90,6 +90,62 @@ export const CodexModal: React.FC<CodexModalProps> = ({ open, onClose }) => {
           style={{
             margin: '22px 0 8px',
             fontSize: '0.95rem',
+            color: 'var(--cobalt)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          Hassan II Mosque (Casablanca) · Parsed Architectural Styles Benchmark
+        </h3>
+        <div className="codex-grid">
+          <div className="codex-item">
+            <h4>
+              <span>Grand Prayer Hall Pillars</span>
+              <span className="font-arabic" style={{ color: 'var(--brass-dark)' }}>أعمدة قاعة الصلاة</span>
+            </h4>
+            <p>
+              8-, 12-, 16-, and 32-fold radiating <em>Khatam</em> &amp; <em>Sitta&apos;shari</em>{' '}
+              stars in Atlantic Cobalt, Turquoise, Emerald, and Ivory.
+            </p>
+          </div>
+          <div className="codex-item">
+            <h4>
+              <span>210 m Minaret Sebka</span>
+              <span className="font-arabic" style={{ color: 'var(--brass-dark)' }}>صومعة الشبكة</span>
+            </h4>
+            <p>
+              Interlacing diamond <em>Sebka</em> friezes framing recessed pointed horseshoe arches
+              in emerald glazed zellige and carved sandstone.
+            </p>
+          </div>
+          <div className="codex-item">
+            <h4>
+              <span>Ablution Lotus Fountains</span>
+              <span className="font-arabic" style={{ color: 'var(--brass-dark)' }}>قاعة الوضوء</span>
+            </h4>
+            <p>
+              Double-curved fluted marble basins wrapped in radial zellige — modeled in our C++20
+              NURBS engine via Degree-2 surfaces of revolution &amp; scalloped meshes.
+            </p>
+          </div>
+          <div className="codex-item">
+            <h4>
+              <span>Medersa Marinid Salé (1341)</span>
+              <span className="font-arabic" style={{ color: 'var(--brass-dark)' }}>المدرسة المرينية بسلا</span>
+            </h4>
+            <p>
+              Vertical Marinid stratification: glazed geometric zellige dadoes below, carved{' '}
+              <em>Gebs</em> stucco with Maghribi/Kufic epigraphy in the middle, and cedar{' '}
+              <em>Muqarnas</em> eaves above.
+            </p>
+          </div>
+        </div>
+
+        <h3
+          style={{
+            margin: '22px 0 8px',
+            fontSize: '0.95rem',
             color: 'var(--emerald)',
             display: 'flex',
             alignItems: 'center',

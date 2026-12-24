@@ -50,13 +50,16 @@ import { PrintLab } from './components/PrintLab';
 import { CodexModal } from './components/CodexModal';
 import { ArchitectureCampaign } from './components/ArchitectureCampaign';
 import { SoukStore } from './components/SoukStore';
+import { LangCode, TRANSLATIONS } from './i18n/translations';
 
 type ScreenTab = 'campaign' | 'challenge' | 'atelier' | 'souk';
 type ViewMode = '2d' | '3d';
 type BrushMode = 'single' | 'mirror4' | 'radial' | 'family';
 
 export const App: React.FC = () => {
+  const [lang, setLang] = useState<LangCode>('en');
   const [screen, setScreen] = useState<ScreenTab>('campaign');
+  const t = TRANSLATIONS[lang];
   const [patternId, setPatternId] = useState<PatternId>('khatam-salib');
   const [settings, setSettings] = useState<PrintSettings>(DEFAULT_PRINT_SETTINGS);
   const [viewMode, setViewMode] = useState<ViewMode>('2d');
@@ -439,7 +442,7 @@ export const App: React.FC = () => {
     `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" dir={t.dir}>
       <div className="sebka-strip" />
 
       <header className="app-header">
@@ -473,9 +476,7 @@ export const App: React.FC = () => {
               <span>Zellije Lab</span>
               <span className="brand-arabic font-arabic">دار الزليج</span>
             </h1>
-            <p className="brand-subtitle">
-              Moroccan Architectural Restoration Game · Bambu P1S PLA Studio
-            </p>
+            <p className="brand-subtitle">{t.brandSubtitle}</p>
           </div>
         </div>
 
@@ -485,32 +486,43 @@ export const App: React.FC = () => {
             onClick={() => setScreen('campaign')}
           >
             <Landmark size={14} />
-            Monuments
+            {t.navMonuments}
           </button>
           <button
             className={`mode-tab ${screen === 'challenge' ? 'active' : ''}`}
             onClick={() => setScreen('challenge')}
           >
             <Trophy size={14} />
-            Maâlem Game
+            {t.navGame}
           </button>
           <button
             className={`mode-tab ${screen === 'atelier' ? 'active' : ''}`}
             onClick={() => setScreen('atelier')}
           >
             <Palette size={14} />
-            Atelier
+            {t.navAtelier}
           </button>
           <button
             className={`mode-tab ${screen === 'souk' ? 'active' : ''}`}
             onClick={() => setScreen('souk')}
           >
             <ShoppingBag size={14} />
-            Souk Store
+            {t.navSouk}
           </button>
         </nav>
 
         <div className="header-actions">
+          <div className="lang-switcher" role="group" aria-label="Language">
+            {(['en', 'fr', 'es', 'ar'] as LangCode[]).map((code) => (
+              <button
+                key={code}
+                className={`lang-btn ${lang === code ? 'active' : ''} ${code === 'ar' ? 'font-arabic' : ''}`}
+                onClick={() => setLang(code)}
+              >
+                {TRANSLATIONS[code].langLabel}
+              </button>
+            ))}
+          </div>
           <div className="rank-pill" title={`${progress.xp} XP`}>
             <span>Lv.{levelInfo.level}</span>
             <span>{levelInfo.title}</span>
@@ -528,7 +540,7 @@ export const App: React.FC = () => {
           </button>
           <button className="btn-outline-gold" onClick={() => setCodexOpen(true)}>
             <BookOpen size={14} />
-            Codex
+            {t.navCodex}
           </button>
         </div>
       </header>
@@ -538,6 +550,7 @@ export const App: React.FC = () => {
           progress={progress}
           activeCommissionId={activeCommission.id}
           onStartCommission={handleStartCommission}
+          t={t}
         />
       )}
 
@@ -549,6 +562,7 @@ export const App: React.FC = () => {
           onBuyFrame={handleBuyFrame}
           onEquipFrame={handleEquipFrame}
           onBuyTool={handleBuyTool}
+          t={t}
         />
       )}
 
