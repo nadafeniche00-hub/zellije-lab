@@ -37,17 +37,24 @@ A phased, solo-dev-realistic production roadmap for turning **Zellije Lab** into
 
 ---
 
-## Phase 3 · Vertical Slice Playable Build — 3 Connected Spaces (Weeks 8–12)
-**Goal:** A complete, atmospheric 15-minute *Assassin's Creed*–style slice you can record, pitch, or publish as a demo.
-1. **Environment Kitbash (Blender + Quixel Megascans / Fab + Procedural Zellige):**
-   - **Space A · Medina 2026 Alley:** Tadelakt plaster walls, hanging fiber-optic cables, solar *fanous* relays, demolition wall with LiDAR scan trigger.
-   - **Space B · Volubilis / Early Fez Courtyard:** Roman *spolia* stone blocks, clay pit, kiln firelight, interactive Zellige wall terminal.
-   - **Space C · Salé Harbor (1630s Corsair Flashback):** Stone quay beside **Medersa Marinid of Salé**, wall fountain with a rotating brass *Khatam* wind-rose cipher.
-2. **Core Gameplay Systems (UE5 Blueprints + C++):**
-   - **Traversal & Exploration:** Third-person movement, rooftop ledge-mantling (light *Assassin's Creed* parkour across Medina terraces), wall inspection.
-   - **Material Extraction:** Harvest limestone, Atlas clay, cobalt oxide, and copper slag.
-   - **In-World 3D Zellige Puzzles:** Walk up to a wall/fountain → camera zooms seamlessly into the real-time `ZellijeKernel` workbench → drag-and-place *furmah* pieces or shift attractors to unlock doors, decode Corsair coordinates, or break an enemy's shield.
-   - **Tactical Alchemy Encounters:** Confront the *Kiln Syndicate Enforcer* or *Rival Corsair* using cracked geometric pattern strikes + brewed mineral-oxide potions.
+## Phase 3 · Digital-Twin Medina, Photogrammetry & Vertical Slice (Weeks 8–12)
+**Goal:** A complete, atmospheric 15-minute *Assassin's Creed*–style vertical slice built on **real Moroccan Medina Digital Twins** rather than generic game kitbashes.
+
+1. **Geospatial Virtual Map (`QGIS` → `UE5`):**
+   - Build the interactive **Virtual Map of Morocco** and extract real Medina urban footprints/topography (Fez El-Bali, Salé Medina & Bou Regreg estuary, Volubilis, Casablanca coastline) to drive both the in-game map screen and accurate street-scale blockouts.
+2. **Medina Digital Twin & Open-Source Photogrammetry (`RealityScan` + `Blender` → `UE5 Nanite`):**
+   - Import your generated **Medina Digital Twin** meshes alongside high-resolution open-source photogrammetric heritage assets (arches, fountains, masonry, carved doors, Roman *spolia* ruins).
+   - Clean/decimate collision proxies in **Blender** and enable **UE5 Nanite + Lumen** for film-grade architectural lighting.
+   - **Procedural C++20 Overlay:** Use `ZellijeKernel` (`CustomMeshSurface` / `Degree2HorseshoeArch` / `Degree2Dome`) to project live, interactive, tolerance-fit Zellige directly onto your photogrammetric Medina walls & fountains!
+3. **Surface Realism (`Quixel Bridge`):**
+   - Ground the digital twin with **Quixel Bridge** PBR materials (*Tadelakt* lime plaster, weathered limestone, carved Atlas cedarwood, oxidized copper/brass, wet courtyard marble) + subtle vertex-painted grime and 2026 cyberpunk relays/cables.
+4. **3 Connected Vertical-Slice Spaces:**
+   - **Space A · 2026 Medina Digital Twin Alley:** Sunlit photogrammetric alley wired with cyberpunk solar *fanous* relays & LiDAR demolition scan trigger.
+   - **Space B · Volubilis / Early Fez Kiln:** Roman *spolia* photogrammetry, primer mineral extraction, and the first interactive 3D Zellige terminal.
+   - **Space C · Salé Harbor (1630s Corsair Flashback):** Digital-twin wall fountain beside **Medersa Marinid of Salé** with a rotating brass *Khatam* wind-rose cipher.
+5. **Core Gameplay Systems (UE5 Blueprints + C++):**
+   - **Traversal & Exploration:** Third-person movement, rooftop ledge-mantling across Medina terraces, wall inspection, and seamless **Lattice Visor** toggling (photorealistic Digital Twin ↔ glowing point-cloud/NURBS wireframe).
+   - **In-World 3D Zellige Puzzles & Tactical Alchemy:** Crack pattern codes on real digital-twin walls, brew secret mineral-oxide potions (*Lime Flux*, *Cobalt Elixir*, *Verdigris Tincture*, *Saffron Antimony*), and defeat rival guards/corsairs.
 
 ---
 
