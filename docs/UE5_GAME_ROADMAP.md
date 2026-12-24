@@ -9,6 +9,19 @@ A phased, solo-dev-realistic production roadmap for turning **Zellije Lab** into
 
 ---
 
+## Visual Art Direction — CS2 `de_dust2` / `de_mirage` Sunlit Moroccan Style
+- **Core Look:** High-readability **stylized-realism** inspired by Counter-Strike 2's North African / Moroccan maps (`Dust 2`, `Mirage`)—sun-baked plaster & sandstone geometry with crisp shadows, calm architectural wall planes, and high-contrast focal accents.
+- **Lighting Recipe (UE5 Lumen):**
+  - **Sun (`DirectionalLight`):** Crisp, bright North African afternoon sun (`~40–50°` elevation, warm `5200K`, sharp shadow edges).
+  - **Sky Bounce (`SkyLight`):** Cool Mediterranean azure sky (`#5C8EC9`) so recessed Medina alleys fill with rich cool-blue shadows contrasting against warm sunlit walls.
+  - **Atmosphere:** Light, clean warm dust haze (`ExponentialHeightFog`, low density) — never muddy or overly dark.
+- **Material Hierarchy (`Quixel Bridge` + Procedural Zellige):**
+  - **70% Calm Neutral Massing:** Sun-bleached sandstone, warm *Tadelakt* plaster (`#D9C5A3`), clean stone cobbles (low visual noise for instant spatial readability).
+  - **20% Architectural Structure:** Dark Atlas cedar doors/beams, wrought-iron grilles, canvas market awnings, subtle 2026 solar cables/antennas.
+  - **10% Hero Focal Accents:** High-gloss, sharp-beveled **C++20 Procedural Zellige** panels (Fez Cobalt, Meknes Emerald, Saffron Gold) that catch crisp specular highlights against matte plaster.
+
+---
+
 ## Phase 0 · Foundation & Reverse-Engineering (Weeks 1–2)
 **Goal:** Own the math and prove the physical + 2D loop before opening Unreal Engine.
 1. **Reverse-engineer `cpp-engine/`** using `cpp-engine/REVERSE_ENGINEERING_GUIDE.md` (Cox-de Boor NURBS, Degree-2 Moroccan domes & horseshoe arches, procedural Zellige mapper).
