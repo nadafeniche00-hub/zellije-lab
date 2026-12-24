@@ -1,18 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Box,
-  Coins,
   Compass,
   Eye,
   Grid,
-  Hammer,
   Landmark,
   Palette,
   RotateCcw,
-  ShoppingBag,
   Sparkles,
-  Trophy,
   Volume2,
   VolumeX,
   Wand2,
@@ -29,14 +25,8 @@ import { generateMosaic, PATTERNS } from './geometry/patterns';
 import {
   ARCHITECTURAL_COMMISSIONS,
   ArchitecturalCommission,
-  getMaalemLevel,
-  loadProgress,
-  PlayerProgress,
-  saveProgress,
+  INITIAL_PROGRESS,
   STORE_GLAZES,
-  StoreFrameItem,
-  StoreGlazeItem,
-  StoreToolItem,
 } from './game/gameData';
 import {
   playCoinSound,
@@ -49,25 +39,29 @@ import { Preview3D } from './components/Preview3D';
 import { PrintLab } from './components/PrintLab';
 import { CodexModal } from './components/CodexModal';
 import { ArchitectureCampaign } from './components/ArchitectureCampaign';
-import { SoukStore } from './components/SoukStore';
 import { GuessPatternGame } from './components/GuessPatternGame';
-import { SagaMapMode } from './components/SagaMapMode';
 import { ProceduralMonumentArt } from './components/ProceduralMonumentArt';
-import { ACHIEVEMENTS, SagaMapNode } from './game/sagaData';
 import { LangCode, TRANSLATIONS } from './i18n/translations';
 import { AttractorConfig, AttractorFalloff, DEFAULT_ATTRACTOR_CONFIG } from './geometry/attractor';
 import { polygonBounds, polygonToSvgPath } from './geometry/polygonOps';
 
-type ScreenTab = 'saga' | 'campaign' | 'challenge' | 'atelier' | 'souk';
-type ChallengeSubMode = 'pick-place' | 'guess';
+type ScreenTab = 'atelier' | 'monuments' | 'practice';
+type PracticeSubMode = 'pick-place' | 'guess';
 type ViewMode = '2d' | '3d';
 type BrushMode = 'single' | 'mirror4' | 'radial' | 'family';
 
+/** All 13 traditional & royal mineral glazes unlocked immediately in v1 Architecture Studio */
+const ALL_V1_GLAZES: MoroccanGlaze[] = [
+  ...MOROCCAN_GLAZES,
+  ...STORE_GLAZES.map((item) => item.glaze),
+];
+
 export const App: React.FC = () => {
   const [lang, setLang] = useState<LangCode>('en');
-  const [screen, setScreen] = useState<ScreenTab>('saga');
-  const [challengeSubMode, setChallengeSubMode] = useState<ChallengeSubMode>('pick-place');
+  const [screen, setScreen] = useState<ScreenTab>('atelier');
+  const [practiceSubMode, setPracticeSubMode] = useState<PracticeSubMode>('pick-place');
   const t = TRANSLATIONS[lang];
+
   const [patternId, setPatternId] = useState<PatternId>('khatam-salib');
   const [settings, setSettings] = useState<PrintSettings>(DEFAULT_PRINT_SETTINGS);
   const [viewMode, setViewMode] = useState<ViewMode>('2d');
@@ -80,107 +74,48 @@ export const App: React.FC = () => {
   const [muted, setMuted] = useState<boolean>(false);
   const [attractor, setAttractor] = useState<AttractorConfig>(DEFAULT_ATTRACTOR_CONFIG);
 
-  // Persistent Game Progress (Dirhams, XP, Unlocked Glazes, Frames, Tools, Restored Monuments)
-  const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
-  const [activeCommission, setActiveCommission] = useState<ArchitecturalCommission>(
+  const [activeMonument, setActiveMonument] = useState<ArchitecturalCommission>(
     ARCHITECTURAL_COMMISSIONS[0]
   );
-
-  // Tile colors map (tile.id -> glazeId)
+  const [completedMonuments, setCompletedMonuments] = useState<string[]>([]);
   const [tileColors, setTileColors] = useState<Record<string, string>>({});
 
-  // Maâlem Challenge game state
+  // Light geometric practice state (Pick & Place)
   const [placedTileIds, setPlacedTileIds] = useState<Set<string>>(new Set());
-  const [score, setScore] = useState<number>(0);
   const [streak, setStreak] = useState<number>(0);
-  const [elapsedSec, setElapsedSec] = useState<number>(0);
-  const [showChallengeHints, setShowChallengeHints] = useState<boolean>(true);
-  const [compassBoostUntil, setCompassBoostUntil] = useState<number>(0);
-  const [royalSealActive, setRoyalSealActive] = useState<boolean>(false);
-  const [commissionRewardClaimed, setCommissionRewardClaimed] = useState<boolean>(false);
+  const [showHints, setShowHints] = useState<boolean>(true);
   const [feedback, setFeedback] = useState<{ text: string; tone: 'neutral' | 'good' | 'miss' }>({
-    text: 'Select a mineral glaze and snap matching furmah tiles into the monument mortar bed!',
+    text: 'Pick a furmah piece from the tray and place it in its matching pocket.',
     tone: 'neutral',
   });
 
-  // Save progress automatically
-  useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
-
-  // All available glazes = starter 8 + unlocked Souk glazes
-  const availableGlazes: MoroccanGlaze[] = useMemo(() => {
-    const unlocked = STORE_GLAZES.filter((item) =>
-      progress.ownedGlazeIds.includes(item.glaze.id)
-    ).map((item) => item.glaze);
-    return [...MOROCCAN_GLAZES, ...unlocked];
-  }, [progress.ownedGlazeIds]);
-
   const mosaic = useMemo(() => generateMosaic(patternId, settings), [patternId, settings]);
 
-  // Reset default glazes whenever pattern or grid dimensions change
   useEffect(() => {
     const defaults: Record<string, string> = {};
-    for (const t of mosaic.tiles) {
-      defaults[t.id] = t.defaultGlazeId;
+    for (const tile of mosaic.tiles) {
+      defaults[tile.id] = tile.defaultGlazeId;
     }
     setTileColors(defaults);
     setPlacedTileIds(new Set());
     setStreak(0);
-    setElapsedSec(0);
-    setCommissionRewardClaimed(false);
+    setSelectedRole(null);
   }, [mosaic]);
 
-  const challengeComplete =
-    screen === 'challenge' &&
+  const practiceComplete =
+    screen === 'practice' &&
+    practiceSubMode === 'pick-place' &&
     mosaic.tiles.length > 0 &&
     placedTileIds.size >= mosaic.tiles.length;
 
-  // Award Dirhams & XP once when a monument commission is completed
-  const prevCompleteRef = useRef(false);
   useEffect(() => {
-    if (challengeComplete && !prevCompleteRef.current && !commissionRewardClaimed) {
-      prevCompleteRef.current = true;
-      setCommissionRewardClaimed(true);
+    if (practiceComplete) {
       playVictoryChord(muted);
-
-      const mult = royalSealActive ? 2 : 1;
-      const earnedDirhams = activeCommission.rewardDirhams * mult;
-      const earnedXp = activeCommission.rewardXp;
-
-      setProgress((prev) => ({
-        ...prev,
-        dirhams: prev.dirhams + earnedDirhams,
-        xp: prev.xp + earnedXp,
-        completedCommissionIds: prev.completedCommissionIds.includes(activeCommission.id)
-          ? prev.completedCommissionIds
-          : [...prev.completedCommissionIds, activeCommission.id],
-      }));
-
-      setFeedback({
-        text: `Monument Restored! Earned ◈ +${earnedDirhams} Dirhams & +${earnedXp} XP!`,
-        tone: 'good',
-      });
-      setRoyalSealActive(false);
-    } else if (!challengeComplete) {
-      prevCompleteRef.current = false;
+      setCompletedMonuments((prev) =>
+        prev.includes(activeMonument.id) ? prev : [...prev, activeMonument.id]
+      );
     }
-  }, [challengeComplete, commissionRewardClaimed, activeCommission, royalSealActive, muted]);
-
-  // Challenge timer
-  useEffect(() => {
-    if (screen !== 'challenge' || challengeComplete) return;
-    const id = setInterval(() => setElapsedSec((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, [screen, challengeComplete]);
-
-  // Compass boost auto-clear
-  const compassActive = compassBoostUntil > Date.now();
-  useEffect(() => {
-    if (!compassActive) return;
-    const id = setTimeout(() => setCompassBoostUntil(0), Math.max(0, compassBoostUntil - Date.now()));
-    return () => clearTimeout(id);
-  }, [compassActive, compassBoostUntil]);
+  }, [practiceComplete, activeMonument.id, muted]);
 
   const handleSettingsChange = (patch: Partial<PrintSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -190,175 +125,22 @@ export const App: React.FC = () => {
     const def = PATTERNS.find((p) => p.id === id);
     setPatternId(id);
     if (def) {
-      setSettings((prev) => ({
-        ...prev,
-        cellSizeMm: def.defaultCellSizeMm,
-      }));
+      setSettings((prev) => ({ ...prev, cellSizeMm: def.defaultCellSizeMm }));
     }
   };
 
-  const handleStartCommission = (commission: ArchitecturalCommission) => {
-    setActiveCommission(commission);
-    setPatternId(commission.patternId);
-    const def = PATTERNS.find((p) => p.id === commission.patternId);
+  const handleOpenMonument = (monument: ArchitecturalCommission) => {
+    setActiveMonument(monument);
+    setPatternId(monument.patternId);
+    const def = PATTERNS.find((p) => p.id === monument.patternId);
     setSettings((prev) => ({
       ...prev,
-      cols: commission.cols,
-      rows: commission.rows,
+      cols: monument.cols,
+      rows: monument.rows,
       cellSizeMm: def?.defaultCellSizeMm ?? prev.cellSizeMm,
     }));
-    setPlacedTileIds(new Set());
-    setStreak(0);
-    setElapsedSec(0);
-    setCommissionRewardClaimed(false);
     setViewMode('2d');
-    setScreen('challenge');
-    setFeedback({
-      text: `Restoring ${commission.title} (${commission.city}) — match the traditional mineral glazes!`,
-      tone: 'neutral',
-    });
-  };
-
-  const handleUseMenqachChisel = () => {
-    if (screen !== 'challenge' || challengeComplete) return;
-    if ((progress.tools['menqach-chisel'] ?? 0) <= 0) return;
-
-    const unplaced = mosaic.tiles.filter((t) => !placedTileIds.has(t.id));
-    if (unplaced.length === 0) return;
-
-    const toSnap = unplaced.slice(0, 3);
-    const nextPlaced = new Set(placedTileIds);
-    toSnap.forEach((t) => nextPlaced.add(t.id));
-
-    setPlacedTileIds(nextPlaced);
-    setStreak((s) => s + toSnap.length);
-    setScore((s) => s + toSnap.length * 75);
-    setProgress((prev) => ({
-      ...prev,
-      tools: {
-        ...prev.tools,
-        'menqach-chisel': Math.max(0, prev.tools['menqach-chisel'] - 1),
-      },
-    }));
-    playTileSnapSound(streak + 3, muted);
-    setFeedback({
-      text: `Brass Menqach Chisel snapped ${toSnap.length} furmah tiles cleanly!`,
-      tone: 'good',
-    });
-  };
-
-  const handleUseCompass = () => {
-    if (screen !== 'challenge' || challengeComplete) return;
-    if ((progress.tools['architect-compass'] ?? 0) <= 0) return;
-
-    setCompassBoostUntil(Date.now() + 10000);
-    setProgress((prev) => ({
-      ...prev,
-      tools: {
-        ...prev.tools,
-        'architect-compass': Math.max(0, prev.tools['architect-compass'] - 1),
-      },
-    }));
-    playCoinSound(muted);
-    setFeedback({
-      text: "Architect's Compass active — blueprint illuminated for 10 seconds!",
-      tone: 'good',
-    });
-  };
-
-  const handleUseRoyalSeal = () => {
-    if (screen !== 'challenge' || challengeComplete || royalSealActive) return;
-    if ((progress.tools['royal-seal'] ?? 0) <= 0) return;
-
-    setRoyalSealActive(true);
-    setProgress((prev) => ({
-      ...prev,
-      tools: {
-        ...prev.tools,
-        'royal-seal': Math.max(0, prev.tools['royal-seal'] - 1),
-      },
-    }));
-    playCoinSound(muted);
-    setFeedback({
-      text: 'Royal Dirham Seal stamped — 2× Dirham bounty on monument completion!',
-      tone: 'good',
-    });
-  };
-
-  const handleBuyGlaze = (item: StoreGlazeItem) => {
-    if (progress.dirhams < item.price || progress.ownedGlazeIds.includes(item.glaze.id)) return;
-    playCoinSound(muted);
-    setProgress((prev) => ({
-      ...prev,
-      dirhams: prev.dirhams - item.price,
-      ownedGlazeIds: [...prev.ownedGlazeIds, item.glaze.id],
-    }));
-    setSelectedGlazeId(item.glaze.id);
-  };
-
-  const handleBuyFrame = (item: StoreFrameItem) => {
-    if (progress.dirhams < item.price || progress.ownedFrameIds.includes(item.id)) return;
-    playCoinSound(muted);
-    setProgress((prev) => ({
-      ...prev,
-      dirhams: prev.dirhams - item.price,
-      ownedFrameIds: [...prev.ownedFrameIds, item.id],
-    }));
-    setTrayColorHex(item.trayHex);
-  };
-
-  const handleEquipFrame = (item: StoreFrameItem) => {
-    setTrayColorHex(item.trayHex);
-    playTileSnapSound(2, muted);
-  };
-
-  const handleBuyTool = (item: StoreToolItem) => {
-    if (progress.dirhams < item.price) return;
-    playCoinSound(muted);
-    setProgress((prev) => ({
-      ...prev,
-      dirhams: prev.dirhams - item.price,
-      tools: {
-        ...prev.tools,
-        [item.id]: (prev.tools[item.id] ?? 0) + 1,
-      },
-    }));
-  };
-
-  const handleExportBonus = () => {
-    playCoinSound(muted);
-    setProgress((prev) => ({
-      ...prev,
-      dirhams: prev.dirhams + 25,
-      stlExportsCount: prev.stlExportsCount + 1,
-    }));
-  };
-
-  const handleResetTraditional = () => {
-    const defaults: Record<string, string> = {};
-    for (const t of mosaic.tiles) {
-      defaults[t.id] = t.defaultGlazeId;
-    }
-    setTileColors(defaults);
-  };
-
-  const handleRandomHarmonicPalette = () => {
-    const palettes = [
-      ['fez-cobalt', 'tadelakt-ivory', 'saffron-ochre', 'meknes-emerald'],
-      ['marrakesh-terracotta', 'tadelakt-ivory', 'saffron-ochre', 'atlas-onyx'],
-      ['chefchaouen-teal', 'fez-cobalt', 'tadelakt-ivory', 'saffron-ochre'],
-      ['cedar-plum', 'saffron-ochre', 'tadelakt-ivory', 'meknes-emerald'],
-    ];
-    const pick = palettes[Math.floor(Math.random() * palettes.length)];
-    const roles = Array.from(new Set(mosaic.tiles.map((t) => t.role)));
-    const next: Record<string, string> = {};
-    for (const t of mosaic.tiles) {
-      const rIdx = roles.indexOf(t.role);
-      const checker = Math.abs(t.gridX + t.gridY) % 2 === 0 ? 0 : 1;
-      const glaze = pick[(rIdx + (rIdx === 0 ? checker : 0)) % pick.length];
-      next[t.id] = glaze;
-    }
-    setTileColors(next);
+    setScreen('atelier');
   };
 
   const handleMoveAttractor = (id: string, u: number, v: number) => {
@@ -386,59 +168,36 @@ export const App: React.FC = () => {
     }));
   };
 
-  const handleNodeConquered = (node: SagaMapNode) => {
-    setProgress((prev) => {
-      const nextNodes = prev.conqueredNodeIds.includes(node.id)
-        ? prev.conqueredNodeIds
-        : [...prev.conqueredNodeIds, node.id];
-      const nextPotions = prev.unlockedPotionIds.includes(node.rewardPotionId)
-        ? prev.unlockedPotionIds
-        : [...prev.unlockedPotionIds, node.rewardPotionId];
-
-      const nextAch = new Set(prev.unlockedAchievementIds);
-      let bonusDirhams = 0;
-      const grant = (achId: string) => {
-        if (!nextAch.has(achId)) {
-          nextAch.add(achId);
-          const def = ACHIEVEMENTS.find((a) => a.id === achId);
-          if (def) bonusDirhams += def.rewardDirhams;
-        }
-      };
-
-      if (nextNodes.includes('node-volubilis')) grant('ach-spolia');
-      if (nextPotions.length >= 3) grant('ach-alchemist');
-      if (nextNodes.includes('node-sale-corsair')) grant('ach-corsair');
-      if (nextNodes.includes('node-hassan-ii')) grant('ach-golden-furmah');
-
-      return {
-        ...prev,
-        dirhams: prev.dirhams + node.rewardDirhams + bonusDirhams,
-        xp: prev.xp + node.rewardXp,
-        conqueredNodeIds: nextNodes,
-        unlockedPotionIds: nextPotions,
-        unlockedAchievementIds: Array.from(nextAch),
-      };
-    });
-  };
-
-  const handleGuessReward = (dirhams: number, xp: number, isCorrect: boolean) => {
-    if (isCorrect) {
-      playCoinSound(muted);
-      setProgress((prev) => ({
-        ...prev,
-        dirhams: prev.dirhams + dirhams,
-        xp: prev.xp + xp,
-      }));
-    } else {
-      playMissSound(muted);
+  const handleResetTraditional = () => {
+    const defaults: Record<string, string> = {};
+    for (const tile of mosaic.tiles) {
+      defaults[tile.id] = tile.defaultGlazeId;
     }
+    setTileColors(defaults);
   };
 
-  // Unique Pick & Place furmah piece bins (role + glaze) remaining in the active monument
+  const handleRandomHarmonicPalette = () => {
+    const palettes = [
+      ['fez-cobalt', 'tadelakt-ivory', 'saffron-ochre', 'meknes-emerald'],
+      ['marrakesh-terracotta', 'tadelakt-ivory', 'royal-gold-leaf', 'atlas-onyx'],
+      ['chefchaouen-teal', 'atlas-lapis', 'tadelakt-ivory', 'saffron-ochre'],
+      ['imperial-crimson', 'royal-gold-leaf', 'zellige-pearl', 'sahara-patina'],
+    ];
+    const pick = palettes[Math.floor(Math.random() * palettes.length)];
+    const roles = Array.from(new Set(mosaic.tiles.map((tile) => tile.role)));
+    const next: Record<string, string> = {};
+    for (const tile of mosaic.tiles) {
+      const rIdx = roles.indexOf(tile.role);
+      const checker = Math.abs(tile.gridX + tile.gridY) % 2 === 0 ? 0 : 1;
+      next[tile.id] = pick[(rIdx + (rIdx === 0 ? checker : 0)) % pick.length];
+    }
+    setTileColors(next);
+  };
+
   const pickPlaceBins = useMemo(() => {
     const map = new Map<
       string,
-      { key: string; role: string; roleLabel: string; arabicLabel: string; glazeId: string; count: number; sample: FurmahTile }
+      { key: string; role: string; roleLabel: string; glazeId: string; count: number; sample: FurmahTile }
     >();
     for (const tile of mosaic.tiles) {
       if (placedTileIds.has(tile.id)) continue;
@@ -452,7 +211,6 @@ export const App: React.FC = () => {
           key,
           role: tile.role,
           roleLabel: tile.roleLabel,
-          arabicLabel: tile.arabicLabel,
           glazeId: gId,
           count: 1,
           sample: tile,
@@ -463,7 +221,7 @@ export const App: React.FC = () => {
   }, [mosaic.tiles, placedTileIds, tileColors]);
 
   const handleTileClick = (clicked: FurmahTile) => {
-    if (screen === 'challenge') {
+    if (screen === 'practice') {
       if (placedTileIds.has(clicked.id)) return;
       const targetGlaze = tileColors[clicked.id] ?? clicked.defaultGlazeId;
       const roleMatches = !selectedRole || selectedRole === clicked.role;
@@ -471,26 +229,18 @@ export const App: React.FC = () => {
         const nextPlaced = new Set(placedTileIds);
         nextPlaced.add(clicked.id);
         const nextStreak = streak + 1;
-        const mult = Math.min(5, 1 + Math.floor(nextStreak / 3));
-        const pts = 50 * mult;
-        const coinDrop = 5 * mult;
         setPlacedTileIds(nextPlaced);
         setStreak(nextStreak);
-        setScore((s) => s + pts);
-        setProgress((prev) => ({ ...prev, dirhams: prev.dirhams + coinDrop }));
         playTileSnapSound(nextStreak, muted);
-        setFeedback({
-          text: `Snap! ${clicked.roleLabel} locked (+${pts} pts · ◈ +${coinDrop} · ×${mult})`,
-          tone: 'good',
-        });
+        setFeedback({ text: `${clicked.roleLabel} snapped (×${nextStreak})`, tone: 'good' });
       } else {
-        const expected = availableGlazes.find((g) => g.id === targetGlaze);
+        const expected = ALL_V1_GLAZES.find((g) => g.id === targetGlaze);
         setStreak(0);
         playMissSound(muted);
         setFeedback({
           text: !roleMatches
             ? `Shape mismatch — pick ${clicked.roleLabel}`
-            : `Try ${expected?.name ?? 'another glaze'}`,
+            : `Try ${expected?.name ?? 'matching glaze'}`,
           tone: 'miss',
         });
       }
@@ -503,8 +253,8 @@ export const App: React.FC = () => {
     const targets: FurmahTile[] = [clicked];
 
     if (brushMode === 'family') {
-      for (const t of mosaic.tiles) {
-        if (t.role === clicked.role) targets.push(t);
+      for (const tile of mosaic.tiles) {
+        if (tile.role === clicked.role) targets.push(tile);
       }
     } else if (brushMode === 'mirror4' || brushMode === 'radial') {
       const dx = clicked.centroid.x - cx;
@@ -529,11 +279,11 @@ export const App: React.FC = () => {
             ];
 
       const tol = settings.cellSizeMm * 0.22;
-      for (const t of mosaic.tiles) {
-        if (t.role !== clicked.role) continue;
+      for (const tile of mosaic.tiles) {
+        if (tile.role !== clicked.role) continue;
         for (const sp of symPoints) {
-          if (Math.hypot(t.centroid.x - sp.x, t.centroid.y - sp.y) < tol) {
-            targets.push(t);
+          if (Math.hypot(tile.centroid.x - sp.x, tile.centroid.y - sp.y) < tol) {
+            targets.push(tile);
             break;
           }
         }
@@ -543,17 +293,12 @@ export const App: React.FC = () => {
     playTileSnapSound(1, muted);
     setTileColors((prev) => {
       const next = { ...prev };
-      for (const t of targets) {
-        next[t.id] = selectedGlazeId;
-      }
+      for (const tile of targets) next[tile.id] = selectedGlazeId;
       return next;
     });
   };
 
   const activePattern = PATTERNS.find((p) => p.id === patternId) ?? PATTERNS[0];
-  const levelInfo = getMaalemLevel(progress.xp);
-  const formatTime = (sec: number) =>
-    `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
   return (
     <div className="app-shell" dir={t.dir}>
@@ -563,15 +308,7 @@ export const App: React.FC = () => {
         <div className="brand-lockup">
           <div className="brand-emblem" aria-hidden="true">
             <svg viewBox="0 0 36 36" width="26" height="26">
-              <rect
-                x="7"
-                y="7"
-                width="22"
-                height="22"
-                fill="none"
-                stroke="#e5c687"
-                strokeWidth="2.2"
-              />
+              <rect x="7" y="7" width="22" height="22" fill="none" stroke="#e5c687" strokeWidth="2.2" />
               <rect
                 x="7"
                 y="7"
@@ -596,27 +333,6 @@ export const App: React.FC = () => {
 
         <nav className="mode-tabs" aria-label="Primary navigation">
           <button
-            className={`mode-tab ${screen === 'saga' ? 'active' : ''}`}
-            onClick={() => setScreen('saga')}
-          >
-            <Compass size={14} />
-            Saga Map
-          </button>
-          <button
-            className={`mode-tab ${screen === 'campaign' ? 'active' : ''}`}
-            onClick={() => setScreen('campaign')}
-          >
-            <Landmark size={14} />
-            {t.navMonuments}
-          </button>
-          <button
-            className={`mode-tab ${screen === 'challenge' ? 'active' : ''}`}
-            onClick={() => setScreen('challenge')}
-          >
-            <Trophy size={14} />
-            {t.navGame}
-          </button>
-          <button
             className={`mode-tab ${screen === 'atelier' ? 'active' : ''}`}
             onClick={() => setScreen('atelier')}
           >
@@ -624,11 +340,18 @@ export const App: React.FC = () => {
             {t.navAtelier}
           </button>
           <button
-            className={`mode-tab ${screen === 'souk' ? 'active' : ''}`}
-            onClick={() => setScreen('souk')}
+            className={`mode-tab ${screen === 'monuments' ? 'active' : ''}`}
+            onClick={() => setScreen('monuments')}
           >
-            <ShoppingBag size={14} />
-            {t.navSouk}
+            <Landmark size={14} />
+            {t.navMonuments}
+          </button>
+          <button
+            className={`mode-tab ${screen === 'practice' ? 'active' : ''}`}
+            onClick={() => setScreen('practice')}
+          >
+            <Sparkles size={14} />
+            {t.navGame}
           </button>
         </nav>
 
@@ -644,18 +367,10 @@ export const App: React.FC = () => {
               </button>
             ))}
           </div>
-          <div className="rank-pill" title={`${progress.xp} XP`}>
-            <span>Lv.{levelInfo.level}</span>
-            <span>{levelInfo.title}</span>
-          </div>
-          <div className="treasury-pill" title="Atelier Dirhams — Spend in the Souk Store">
-            <Coins size={14} color="#e5c687" />
-            <span>◈ {progress.dirhams}</span>
-          </div>
           <button
             className="btn-outline-gold"
             onClick={() => setMuted((m) => !m)}
-            title={muted ? 'Unmute Ceramic Audio' : 'Mute Ceramic Audio'}
+            title={muted ? 'Unmute Audio' : 'Mute Audio'}
           >
             {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
           </button>
@@ -666,45 +381,21 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {screen === 'saga' && (
-        <SagaMapMode
-          conqueredNodeIds={progress.conqueredNodeIds}
-          unlockedPotionIds={progress.unlockedPotionIds}
-          unlockedAchievementIds={progress.unlockedAchievementIds}
-          onNodeConquered={handleNodeConquered}
-          onSoundSnap={() => playTileSnapSound(3, muted)}
-          onSoundMiss={() => playMissSound(muted)}
-          onSoundVictory={() => playVictoryChord(muted)}
-        />
-      )}
-
-      {screen === 'campaign' && (
+      {screen === 'monuments' && (
         <ArchitectureCampaign
-          progress={progress}
-          activeCommissionId={activeCommission.id}
-          onStartCommission={handleStartCommission}
+          progress={{ ...INITIAL_PROGRESS, completedCommissionIds: completedMonuments }}
+          activeCommissionId={activeMonument.id}
+          onStartCommission={handleOpenMonument}
           t={t}
         />
       )}
 
-      {screen === 'souk' && (
-        <SoukStore
-          progress={progress}
-          activeTrayHex={trayColorHex}
-          onBuyGlaze={handleBuyGlaze}
-          onBuyFrame={handleBuyFrame}
-          onEquipFrame={handleEquipFrame}
-          onBuyTool={handleBuyTool}
-          t={t}
-        />
-      )}
-
-      {(screen === 'challenge' || screen === 'atelier') && (
+      {(screen === 'atelier' || screen === 'practice') && (
         <main className="workspace-grid">
-          {/* LEFT PANEL: Moroccan Patterns & Mineral Glazes */}
+          {/* LEFT PANEL: Patterns, Glazes, Symmetry, Computational Attractor */}
           <aside className="panel-card">
             <h2 className="panel-section-title">
-              <span>Traditional Patterns</span>
+              <span>{t.traditionalPatterns}</span>
               <span className="arabic-hint">الأشكال</span>
             </h2>
 
@@ -721,7 +412,7 @@ export const App: React.FC = () => {
                   </div>
                   <div className="pattern-meta">
                     <span>{p.symmetry}</span>
-                    <span className="font-arabic" style={{ color: 'var(--brass-dark)', fontSize: '0.9rem' }}>
+                    <span className="font-arabic" style={{ color: 'var(--brass-dark)', fontSize: '0.92rem' }}>
                       {p.arabicName}
                     </span>
                   </div>
@@ -730,12 +421,12 @@ export const App: React.FC = () => {
             </div>
 
             <h2 className="panel-section-title" style={{ marginTop: 4 }}>
-              <span>Mineral Glazes ({availableGlazes.length})</span>
+              <span>{t.mineralGlazes} ({ALL_V1_GLAZES.length})</span>
               <span className="arabic-hint">الألوان</span>
             </h2>
 
             <div className="glaze-grid">
-              {availableGlazes.map((g) => (
+              {ALL_V1_GLAZES.map((g) => (
                 <button
                   key={g.id}
                   className={`glaze-swatch ${selectedGlazeId === g.id ? 'active' : ''}`}
@@ -753,7 +444,7 @@ export const App: React.FC = () => {
             {screen === 'atelier' && (
               <>
                 <h2 className="panel-section-title" style={{ marginTop: 4 }}>
-                  <span>Symmetry Brush</span>
+                  <span>{t.symmetryBrush}</span>
                   <span className="arabic-hint">التناظر</span>
                 </h2>
                 <div className="pill-group">
@@ -761,48 +452,39 @@ export const App: React.FC = () => {
                     className={`pill-btn ${brushMode === 'single' ? 'active' : ''}`}
                     onClick={() => setBrushMode('single')}
                   >
-                    Single Tile
+                    {t.singleTile}
                   </button>
                   <button
                     className={`pill-btn ${brushMode === 'mirror4' ? 'active' : ''}`}
                     onClick={() => setBrushMode('mirror4')}
                   >
-                    4-Fold Mirror
+                    {t.mirror4}
                   </button>
                   <button
                     className={`pill-btn ${brushMode === 'radial' ? 'active' : ''}`}
                     onClick={() => setBrushMode('radial')}
                   >
-                    8-Fold Radial
+                    {t.radial8}
                   </button>
                   <button
                     className={`pill-btn ${brushMode === 'family' ? 'active' : ''}`}
                     onClick={() => setBrushMode('family')}
                   >
-                    Tile Family
+                    {t.tileFamily}
                   </button>
                 </div>
 
                 <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
-                  <button
-                    className="btn-secondary"
-                    style={{ flex: 1 }}
-                    onClick={handleRandomHarmonicPalette}
-                  >
+                  <button className="btn-secondary" style={{ flex: 1 }} onClick={handleRandomHarmonicPalette}>
                     <Wand2 size={14} />
                     {t.harmonyBtn}
                   </button>
-                  <button
-                    className="btn-secondary"
-                    style={{ flex: 1 }}
-                    onClick={handleResetTraditional}
-                  >
+                  <button className="btn-secondary" style={{ flex: 1 }} onClick={handleResetTraditional}>
                     <RotateCcw size={14} />
                     {t.classicBtn}
                   </button>
                 </div>
 
-                {/* Computational Attractor Field Controls */}
                 <h2 className="panel-section-title" style={{ marginTop: 6 }}>
                   <span>Attractor Field</span>
                   <span className="arabic-hint">حقل الجاذب</span>
@@ -812,9 +494,7 @@ export const App: React.FC = () => {
                     <button
                       className={`pill-btn ${attractor.enabled ? 'active' : ''}`}
                       style={{ flex: 1 }}
-                      onClick={() =>
-                        setAttractor((prev) => ({ ...prev, enabled: !prev.enabled }))
-                      }
+                      onClick={() => setAttractor((prev) => ({ ...prev, enabled: !prev.enabled }))}
                     >
                       {attractor.enabled ? 'Attractor ON' : 'Enable Attractor'}
                     </button>
@@ -862,10 +542,7 @@ export const App: React.FC = () => {
                       <button
                         className={`pill-btn ${attractor.colorInfluence ? 'active' : ''}`}
                         onClick={() =>
-                          setAttractor((prev) => ({
-                            ...prev,
-                            colorInfluence: !prev.colorInfluence,
-                          }))
+                          setAttractor((prev) => ({ ...prev, colorInfluence: !prev.colorInfluence }))
                         }
                       >
                         {attractor.colorInfluence ? 'Chromatic Gradient ON' : 'Chromatic Gradient OFF'}
@@ -877,282 +554,171 @@ export const App: React.FC = () => {
             )}
           </aside>
 
-          {/* CENTER STAGE: 2D Mosaic Game / 3D Snap-Fit Assembly */}
+          {/* CENTER STAGE: 2D Mosaic / 3D Snap-Fit / Light Practice */}
           <section className="stage-card">
-            {screen === 'challenge' && (
+            {screen === 'practice' && (
               <div className="commission-strip">
                 <div className="commission-thumb" style={{ overflow: 'hidden' }}>
-                  <ProceduralMonumentArt patternId={activeCommission.patternId} variant="fountain" />
+                  <ProceduralMonumentArt patternId={activePattern.id} variant="fountain" />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--brass-dark)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                    Active Architectural Commission · {activeCommission.city}
-                  </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--indigo)' }}>
-                    {activeCommission.title}{' '}
+                  <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--indigo)' }}>
+                    {activePattern.name}{' '}
                     <span className="font-arabic" style={{ color: 'var(--brass-dark)' }}>
-                      {activeCommission.arabicTitle}
+                      {activePattern.arabicName}
                     </span>
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <div className="view-toggle">
-                    <button
-                      className={`view-btn ${challengeSubMode === 'pick-place' ? 'active' : ''}`}
-                      onClick={() => setChallengeSubMode('pick-place')}
-                    >
-                      Pick &amp; Place
-                    </button>
-                    <button
-                      className={`view-btn ${challengeSubMode === 'guess' ? 'active' : ''}`}
-                      onClick={() => setChallengeSubMode('guess')}
-                    >
-                      Guess Pattern
-                    </button>
-                  </div>
-                  <button className="btn-secondary" onClick={() => setScreen('campaign')}>
-                    <Landmark size={13} />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {screen === 'challenge' && challengeSubMode === 'guess' ? (
-              <GuessPatternGame onReward={handleGuessReward} />
-            ) : (
-              <>
-
-            <div className="stage-toolbar">
-              <div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                  <h2 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--indigo)' }}>
-                    {activePattern.name}
-                  </h2>
-                  <span className="font-arabic" style={{ color: 'var(--brass-dark)', fontSize: '1.08rem' }}>
-                    {activePattern.arabicName}
-                  </span>
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', marginTop: 2 }}>
-                  {activePattern.description}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {viewMode === '2d' && screen === 'atelier' && (
-                  <button
-                    className="btn-secondary"
-                    onClick={() => setShowToleranceOverlay((v) => !v)}
-                    style={
-                      showToleranceOverlay
-                        ? { borderColor: 'var(--emerald)', color: 'var(--emerald)' }
-                        : undefined
-                    }
-                  >
-                    <Compass size={14} />
-                    {showToleranceOverlay ? 'Tolerance On' : 'Tolerance Off'}
-                  </button>
-                )}
-
-                {screen === 'challenge' && viewMode === '2d' && (
-                  <button
-                    className="btn-secondary"
-                    onClick={() => setShowChallengeHints((v) => !v)}
-                  >
-                    <Eye size={14} />
-                    {showChallengeHints ? 'Blueprint Hints' : 'Master Blind'}
-                  </button>
-                )}
-
                 <div className="view-toggle">
                   <button
-                    className={`view-btn ${viewMode === '2d' ? 'active' : ''}`}
-                    onClick={() => setViewMode('2d')}
+                    className={`view-btn ${practiceSubMode === 'pick-place' ? 'active' : ''}`}
+                    onClick={() => setPracticeSubMode('pick-place')}
                   >
-                    <Grid size={14} />
-                    2D Mosaic
+                    Pick &amp; Place
                   </button>
                   <button
-                    className={`view-btn ${viewMode === '3d' ? 'active' : ''}`}
-                    onClick={() => setViewMode('3d')}
+                    className={`view-btn ${practiceSubMode === 'guess' ? 'active' : ''}`}
+                    onClick={() => setPracticeSubMode('guess')}
                   >
-                    <Box size={14} />
-                    3D Snap-Fit
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Maâlem Challenge HUD + Toolbelt */}
-            {screen === 'challenge' && (
-              <div className="game-hud">
-                <div className="hud-top-row">
-                  <div className="hud-stats">
-                    <div className="hud-stat">
-                      <span className="hud-stat-label">Score</span>
-                      <span className="hud-stat-val">{score}</span>
-                    </div>
-                    <div className="hud-stat">
-                      <span className="hud-stat-label">Streak</span>
-                      <span className="hud-stat-val">×{Math.min(5, 1 + Math.floor(streak / 3))}</span>
-                    </div>
-                    <div className="hud-stat">
-                      <span className="hud-stat-label">Restored</span>
-                      <span className="hud-stat-val">
-                        {placedTileIds.size} / {mosaic.tiles.length}
-                      </span>
-                    </div>
-                    <div className="hud-stat">
-                      <span className="hud-stat-label">Time</span>
-                      <span className="hud-stat-val">{formatTime(elapsedSec)}</span>
-                    </div>
-                  </div>
-                  <div className={`hud-feedback ${feedback.tone}`}>{feedback.text}</div>
-                </div>
-
-                <div className="toolbelt-row">
-                  <span style={{ fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--brass-light)', fontWeight: 700 }}>
-                    Maâlem Satchel:
-                  </span>
-                  <button
-                    className="tool-btn"
-                    disabled={(progress.tools['menqach-chisel'] ?? 0) <= 0 || challengeComplete}
-                    onClick={handleUseMenqachChisel}
-                  >
-                    <Hammer size={13} />
-                    Menqach Auto-Snap ×3 ({progress.tools['menqach-chisel'] ?? 0})
-                  </button>
-                  <button
-                    className={`tool-btn ${compassActive ? 'active-boost' : ''}`}
-                    disabled={(progress.tools['architect-compass'] ?? 0) <= 0 || challengeComplete}
-                    onClick={handleUseCompass}
-                  >
-                    <Compass size={13} />
-                    Compass Reveal ({progress.tools['architect-compass'] ?? 0})
-                  </button>
-                  <button
-                    className={`tool-btn ${royalSealActive ? 'active-boost' : ''}`}
-                    disabled={
-                      (progress.tools['royal-seal'] ?? 0) <= 0 ||
-                      royalSealActive ||
-                      challengeComplete
-                    }
-                    onClick={handleUseRoyalSeal}
-                  >
-                    <Sparkles size={13} />
-                    {royalSealActive
-                      ? '2× Dirham Seal Active!'
-                      : `2× Dirham Seal (${progress.tools['royal-seal'] ?? 0})`}
-                  </button>
-                  <button
-                    className="tool-btn"
-                    style={{ marginLeft: 'auto' }}
-                    onClick={() => setScreen('souk')}
-                  >
-                    <ShoppingBag size={13} />
-                    Visit Souk
+                    Guess Pattern
                   </button>
                 </div>
               </div>
             )}
 
-            {challengeComplete && (
-              <div className="victory-banner">
-                <div>
-                  <strong
-                    style={{
-                      color: 'var(--emerald)',
-                      fontSize: '0.94rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <Sparkles size={16} />
-                    {activeCommission.title} Restored! Ready to print on your Bambu P1S.
-                  </strong>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', marginTop: 2 }}>
-                    Export your glue-free `.stl` plates on the right (+25 ◈ bonus), visit the Souk
-                    Store, or restore the next monument.
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-secondary" onClick={() => setScreen('souk')}>
-                    Spend Dirhams
-                  </button>
-                  <button className="btn-arch-primary" onClick={() => setScreen('campaign')}>
-                    Next Monument →
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Pick & Place Furmah Tray (in Maâlem Game) */}
-            {screen === 'challenge' && viewMode === '2d' && pickPlaceBins.length > 0 && (
-              <div className="pick-tray">
-                <span className="pick-tray-label">PICK FURMAH:</span>
-                {pickPlaceBins.map((bin) => {
-                  const glaze = availableGlazes.find((g) => g.id === bin.glazeId) ?? availableGlazes[0];
-                  const bBox = polygonBounds(bin.sample.polygon);
-                  const active =
-                    selectedGlazeId === bin.glazeId &&
-                    (selectedRole === null || selectedRole === bin.role);
-                  return (
-                    <button
-                      key={bin.key}
-                      className={`furmah-pick-card ${active ? 'active' : ''}`}
-                      onClick={() => {
-                        setSelectedGlazeId(bin.glazeId);
-                        setSelectedRole(bin.role);
-                      }}
-                    >
-                      <svg
-                        width="28"
-                        height="28"
-                        viewBox={`${bBox.minX - 1} ${bBox.minY - 1} ${bBox.width + 2} ${bBox.height + 2}`}
-                      >
-                        <path
-                          d={polygonToSvgPath(bin.sample.polygon)}
-                          fill={glaze.hex}
-                          stroke="#e5c687"
-                          strokeWidth={0.8}
-                        />
-                      </svg>
-                      <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
-                        <div style={{ fontSize: '0.73rem', fontWeight: 700 }}>{bin.roleLabel}</div>
-                        <div style={{ fontSize: '0.66rem', color: '#e5c687' }}>×{bin.count}</div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {viewMode === '2d' ? (
-              <Canvas2D
-                mosaic={mosaic}
-                settings={settings}
-                tileColors={tileColors}
-                mode={screen === 'challenge' ? 'challenge' : 'atelier'}
-                placedTileIds={placedTileIds}
-                showToleranceOverlay={showToleranceOverlay}
-                showChallengeHints={showChallengeHints || compassActive}
-                onTileClick={handleTileClick}
-                trayColorHex={trayColorHex}
-                allGlazes={availableGlazes}
-                attractor={screen === 'atelier' ? attractor : undefined}
-                onMoveAttractor={handleMoveAttractor}
+            {screen === 'practice' && practiceSubMode === 'guess' ? (
+              <GuessPatternGame
+                onReward={(_d, _x, ok) => (ok ? playCoinSound(muted) : playMissSound(muted))}
               />
             ) : (
-              <Preview3D
-                mosaic={mosaic}
-                settings={settings}
-                tileColors={tileColors}
-                trayColorHex={trayColorHex}
-                onTrayColorChange={setTrayColorHex}
-                allGlazes={availableGlazes}
-                attractor={screen === 'atelier' ? attractor : undefined}
-              />
-            )}
+              <>
+                <div className="stage-toolbar">
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+                    <h2 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--indigo)' }}>
+                      {activePattern.name}
+                    </h2>
+                    <span className="font-arabic" style={{ color: 'var(--brass-dark)', fontSize: '1.1rem' }}>
+                      {activePattern.arabicName}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {viewMode === '2d' && screen === 'atelier' && (
+                      <button
+                        className="btn-secondary"
+                        onClick={() => setShowToleranceOverlay((v) => !v)}
+                        style={
+                          showToleranceOverlay
+                            ? { borderColor: 'var(--emerald)', color: 'var(--emerald)' }
+                            : undefined
+                        }
+                      >
+                        <Compass size={14} />
+                        {showToleranceOverlay ? 'Tolerance On' : 'Tolerance Off'}
+                      </button>
+                    )}
+
+                    {screen === 'practice' && viewMode === '2d' && (
+                      <button className="btn-secondary" onClick={() => setShowHints((v) => !v)}>
+                        <Eye size={14} />
+                        {showHints ? 'Hints On' : 'Blind Mode'}
+                      </button>
+                    )}
+
+                    <div className="view-toggle">
+                      <button
+                        className={`view-btn ${viewMode === '2d' ? 'active' : ''}`}
+                        onClick={() => setViewMode('2d')}
+                      >
+                        <Grid size={14} />
+                        {t.view2d}
+                      </button>
+                      <button
+                        className={`view-btn ${viewMode === '3d' ? 'active' : ''}`}
+                        onClick={() => setViewMode('3d')}
+                      >
+                        <Box size={14} />
+                        {t.view3d}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {screen === 'practice' && (
+                  <div className={`hud-feedback ${feedback.tone}`} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>{feedback.text}</span>
+                    <span>
+                      {placedTileIds.size} / {mosaic.tiles.length}
+                    </span>
+                  </div>
+                )}
+
+                {screen === 'practice' && viewMode === '2d' && pickPlaceBins.length > 0 && (
+                  <div className="pick-tray">
+                    <span className="pick-tray-label">PICK FURMAH:</span>
+                    {pickPlaceBins.map((bin) => {
+                      const glaze = ALL_V1_GLAZES.find((g) => g.id === bin.glazeId) ?? ALL_V1_GLAZES[0];
+                      const bBox = polygonBounds(bin.sample.polygon);
+                      const active =
+                        selectedGlazeId === bin.glazeId &&
+                        (selectedRole === null || selectedRole === bin.role);
+                      return (
+                        <button
+                          key={bin.key}
+                          className={`furmah-pick-card ${active ? 'active' : ''}`}
+                          onClick={() => {
+                            setSelectedGlazeId(bin.glazeId);
+                            setSelectedRole(bin.role);
+                          }}
+                        >
+                          <svg
+                            width="28"
+                            height="28"
+                            viewBox={`${bBox.minX - 1} ${bBox.minY - 1} ${bBox.width + 2} ${bBox.height + 2}`}
+                          >
+                            <path
+                              d={polygonToSvgPath(bin.sample.polygon)}
+                              fill={glaze.hex}
+                              stroke="#e5c687"
+                              strokeWidth={0.8}
+                            />
+                          </svg>
+                          <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
+                            <div style={{ fontSize: '0.73rem', fontWeight: 700 }}>{bin.roleLabel}</div>
+                            <div style={{ fontSize: '0.66rem', color: '#e5c687' }}>×{bin.count}</div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {viewMode === '2d' ? (
+                  <Canvas2D
+                    mosaic={mosaic}
+                    settings={settings}
+                    tileColors={tileColors}
+                    mode={screen === 'practice' ? 'challenge' : 'atelier'}
+                    placedTileIds={placedTileIds}
+                    showToleranceOverlay={showToleranceOverlay}
+                    showChallengeHints={showHints}
+                    onTileClick={handleTileClick}
+                    trayColorHex={trayColorHex}
+                    allGlazes={ALL_V1_GLAZES}
+                    attractor={screen === 'atelier' ? attractor : undefined}
+                    onMoveAttractor={handleMoveAttractor}
+                  />
+                ) : (
+                  <Preview3D
+                    mosaic={mosaic}
+                    settings={settings}
+                    tileColors={tileColors}
+                    trayColorHex={trayColorHex}
+                    onTrayColorChange={setTrayColorHex}
+                    allGlazes={ALL_V1_GLAZES}
+                    attractor={screen === 'atelier' ? attractor : undefined}
+                  />
+                )}
               </>
             )}
           </section>
@@ -1163,8 +729,7 @@ export const App: React.FC = () => {
             settings={settings}
             tileColors={tileColors}
             onSettingsChange={handleSettingsChange}
-            allGlazes={availableGlazes}
-            onExportBonus={handleExportBonus}
+            allGlazes={ALL_V1_GLAZES}
             attractor={screen === 'atelier' ? attractor : undefined}
           />
         </main>

@@ -1,6 +1,8 @@
 # Zellije Lab (دار الزليج)
 
-An interactive **Moroccan Zellige geometric game and tolerance-fit PLA 3D-printing studio**.
+**v1 (`main` branch):** Focused **Moroccan Zellige Architecture & Glue-Free Bambu Lab P1S Digital Fabrication Studio** (100% pure code-based procedural geometry, `EN / FR / ES / مغربي` with bundled **Maghribi Assile** calligraphy, Computational Attractor Field, and a native **C++20 NURBS & Degree-2 CAD App** in `cpp-engine/`).
+
+**v2 (`v2-saga` branch):** Experimental **Morocco Map Story RPG** (*2026 Medina Architect ↔ 1630s Salé Corsair*, Crack Pattern Codes, Secret Mineral Potions, Enemy Encounters, Achievements, and Souk Store) — preserved separately so `main` stays calm and fabrication-focused.
 
 Design traditional Moroccan tessellations inspired by the *Maâlem* (master artisan) craft of Fez, Marrakesh, Meknes, and Chefchaouen—play the **Maâlem Challenge** puzzle mode to master symmetry and glazing, preview your mosaic in real-time 3D with an exploded drop-in assembly view, and export **watertight, tolerance-fit `.stl` files** ready for FDM PLA printing.
 
