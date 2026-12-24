@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   FurmahTile,
   MOROCCAN_GLAZES,
+  MoroccanGlaze,
   MosaicGeometry,
   PrintSettings,
 } from '../geometry/types';
@@ -19,9 +20,8 @@ interface Canvas2DProps {
   showChallengeHints: boolean;
   onTileClick: (tile: FurmahTile) => void;
   trayColorHex: string;
+  allGlazes?: MoroccanGlaze[];
 }
-
-const glazeMap = new Map(MOROCCAN_GLAZES.map((g) => [g.id, g]));
 
 export const Canvas2D: React.FC<Canvas2DProps> = ({
   mosaic,
@@ -33,7 +33,9 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   showChallengeHints,
   onTileClick,
   trayColorHex,
+  allGlazes = MOROCCAN_GLAZES,
 }) => {
+  const glazeMap = useMemo(() => new Map(allGlazes.map((g) => [g.id, g])), [allGlazes]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [isPointerDown, setIsPointerDown] = useState(false);
 

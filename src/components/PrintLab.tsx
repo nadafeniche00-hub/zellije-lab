@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   MOROCCAN_GLAZES,
+  MoroccanGlaze,
   MosaicGeometry,
   PLA_PRESETS,
   PrintSettings,
@@ -27,16 +28,19 @@ interface PrintLabProps {
   settings: PrintSettings;
   tileColors: Record<string, string>;
   onSettingsChange: (patch: Partial<PrintSettings>) => void;
+  allGlazes?: MoroccanGlaze[];
+  onExportBonus?: () => void;
 }
-
-const glazeMap = new Map(MOROCCAN_GLAZES.map((g) => [g.id, g]));
 
 export const PrintLab: React.FC<PrintLabProps> = ({
   mosaic,
   settings,
   tileColors,
   onSettingsChange,
+  allGlazes = MOROCCAN_GLAZES,
+  onExportBonus,
 }) => {
+  const glazeMap = useMemo(() => new Map(allGlazes.map((g) => [g.id, g])), [allGlazes]);
   const [activePresetId, setActivePresetId] = useState<string>('bambu-p1s-snap');
   const [exportNotice, setExportNotice] = useState<string | null>(null);
 
@@ -58,6 +62,7 @@ export const PrintLab: React.FC<PrintLabProps> = ({
 
   const flashNotice = (msg: string) => {
     setExportNotice(msg);
+    onExportBonus?.();
     setTimeout(() => setExportNotice(null), 3200);
   };
 

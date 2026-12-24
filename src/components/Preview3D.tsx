@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
   MOROCCAN_GLAZES,
+  MoroccanGlaze,
   MosaicGeometry,
   PrintSettings,
   Triangle,
@@ -14,9 +15,8 @@ interface Preview3DProps {
   tileColors: Record<string, string>;
   trayColorHex: string;
   onTrayColorChange: (hex: string) => void;
+  allGlazes?: MoroccanGlaze[];
 }
-
-const glazeMap = new Map(MOROCCAN_GLAZES.map((g) => [g.id, g]));
 
 function trianglesToGeometry(tris: Triangle[]): THREE.BufferGeometry {
   const positions = new Float32Array(tris.length * 9);
@@ -51,7 +51,9 @@ export const Preview3D: React.FC<Preview3DProps> = ({
   tileColors,
   trayColorHex,
   onTrayColorChange,
+  allGlazes = MOROCCAN_GLAZES,
 }) => {
+  const glazeMap = new Map(allGlazes.map((g) => [g.id, g]));
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [explode, setExplode] = useState(0.18);
   const tilesGroupRef = useRef<THREE.Group | null>(null);
