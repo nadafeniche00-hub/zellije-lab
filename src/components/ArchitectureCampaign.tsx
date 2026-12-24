@@ -29,7 +29,6 @@ export const ArchitectureCampaign: React.FC<ArchitectureCampaignProps> = ({
         <div className="arch-banner-text">
           <div className="arch-eyebrow">{t.campaignEyebrow}</div>
           <h2 className="arch-banner-title">{t.campaignTitle}</h2>
-          <p className="arch-banner-sub">{t.campaignSub}</p>
         </div>
         <div className="arch-progress-medallion">
           <div className="medallion-num">
@@ -81,11 +80,9 @@ export const ArchitectureCampaign: React.FC<ArchitectureCampaignProps> = ({
                   <span>{c.architecturalElement}</span>
                   <span>·</span>
                   <span>
-                    {c.cols}×{c.rows} Grid
+                    {c.cols}×{c.rows}
                   </span>
                 </div>
-
-                <p className="monument-desc">{c.description}</p>
 
                 <div className="monument-footer">
                   <div className="bounty-strip">

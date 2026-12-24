@@ -1583,3 +1583,143 @@ input[type='range'] {
   object-fit: cover;
   border: 1px solid var(--brass);
 }
+
+/* Pick & Place Furmah Artisan Tray */
+.pick-tray {
+  background: var(--cedar);
+  border: 1.5px solid var(--brass);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+}
+
+.pick-tray-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--brass-light);
+  white-space: nowrap;
+}
+
+.furmah-pick-card {
+  appearance: none;
+  background: rgba(250, 245, 235, 0.08);
+  border: 1.5px solid rgba(229, 198, 135, 0.35);
+  color: var(--parchment);
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.furmah-pick-card:hover {
+  border-color: var(--brass-light);
+  background: rgba(250, 245, 235, 0.14);
+}
+
+.furmah-pick-card.active {
+  background: rgba(197, 147, 58, 0.28);
+  border-color: var(--brass-light);
+  box-shadow: 0 0 0 1px var(--brass);
+}
+
+/* Guess the Pattern Arena */
+.guess-arena {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+
+.guess-top-bar {
+  background: var(--indigo);
+  border: 1.5px solid var(--brass);
+  color: var(--parchment);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.guess-stage {
+  position: relative;
+  border: 2px solid var(--rule-strong);
+  background: #1b222a;
+  height: 320px;
+  overflow: hidden;
+}
+
+.guess-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.guess-result-overlay {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff;
+  border: 1.5px solid var(--brass);
+}
+
+.guess-result-overlay.ok {
+  background: rgba(25, 99, 76, 0.94);
+}
+
+.guess-result-overlay.bad {
+  background: rgba(165, 52, 32, 0.94);
+}
+
+.guess-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.guess-choice-btn {
+  appearance: none;
+  text-align: left;
+  background: var(--tadelakt);
+  border: 1.5px solid var(--rule-strong);
+  padding: 10px 12px;
+  cursor: pointer;
+  color: var(--indigo);
+}
+
+.guess-choice-btn:hover:not(:disabled) {
+  border-color: var(--brass-dark);
+  background: #fff;
+}
+
+.guess-choice-btn.correct {
+  border-color: var(--emerald);
+  background: rgba(25, 99, 76, 0.16);
+}
+
+.guess-choice-btn.wrong {
+  border-color: var(--terracotta);
+  background: rgba(181, 69, 41, 0.16);
+}
+
+/* Attractor Controls Panel */
+.attractor-box {
+  background: rgba(17, 37, 56, 0.05);
+  border: 1px solid var(--rule-strong);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

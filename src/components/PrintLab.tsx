@@ -22,6 +22,7 @@ import {
   estimatePrintStats,
   triggerBinaryDownload,
 } from '../geometry/stlBuilder';
+import { AttractorConfig, evaluateTileAttractor } from '../geometry/attractor';
 
 interface PrintLabProps {
   mosaic: MosaicGeometry;
@@ -30,6 +31,7 @@ interface PrintLabProps {
   onSettingsChange: (patch: Partial<PrintSettings>) => void;
   allGlazes?: MoroccanGlaze[];
   onExportBonus?: () => void;
+  attractor?: AttractorConfig;
 }
 
 export const PrintLab: React.FC<PrintLabProps> = ({
@@ -39,10 +41,25 @@ export const PrintLab: React.FC<PrintLabProps> = ({
   onSettingsChange,
   allGlazes = MOROCCAN_GLAZES,
   onExportBonus,
+  attractor,
 }) => {
   const glazeMap = useMemo(() => new Map(allGlazes.map((g) => [g.id, g])), [allGlazes]);
   const [activePresetId, setActivePresetId] = useState<string>('bambu-p1s-snap');
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  const extraHeights = useMemo(() => {
+    const map: Record<string, number> = {};
+    if (!attractor?.enabled) return map;
+    for (const tile of mosaic.tiles) {
+      map[tile.id] = evaluateTileAttractor(
+        tile,
+        mosaic.innerWidthMm,
+        mosaic.innerHeightMm,
+        attractor
+      ).extraHeightMm;
+    }
+    return map;
+  }, [mosaic, attractor]);
 
   const stats = useMemo(() => estimatePrintStats(mosaic, settings), [mosaic, settings]);
 
@@ -77,7 +94,7 @@ export const PrintLab: React.FC<PrintLabProps> = ({
   };
 
   const handleExportAllTiles = () => {
-    const tris = buildTilePlateSolid(mosaic.tiles, settings);
+    const tris = buildTilePlateSolid(mosaic.tiles, settings, extraHeights);
     const buf = encodeBinarySTL(tris, `Zellije Lab All Tiles ${mosaic.patternId} P1S`);
     triggerBinaryDownload(
       buf,
@@ -87,7 +104,7 @@ export const PrintLab: React.FC<PrintLabProps> = ({
   };
 
   const handleExportColorPlate = (glazeId: string, tiles: typeof mosaic.tiles) => {
-    const tris = buildTilePlateSolid(tiles, settings);
+    const tris = buildTilePlateSolid(tiles, settings, extraHeights);
     const buf = encodeBinarySTL(tris, `Zellije Lab ${glazeId} Plate`);
     triggerBinaryDownload(
       buf,

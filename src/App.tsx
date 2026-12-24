@@ -50,25 +50,32 @@ import { PrintLab } from './components/PrintLab';
 import { CodexModal } from './components/CodexModal';
 import { ArchitectureCampaign } from './components/ArchitectureCampaign';
 import { SoukStore } from './components/SoukStore';
+import { GuessPatternGame } from './components/GuessPatternGame';
 import { LangCode, TRANSLATIONS } from './i18n/translations';
+import { AttractorConfig, AttractorFalloff, DEFAULT_ATTRACTOR_CONFIG } from './geometry/attractor';
+import { polygonBounds, polygonToSvgPath } from './geometry/polygonOps';
 
 type ScreenTab = 'campaign' | 'challenge' | 'atelier' | 'souk';
+type ChallengeSubMode = 'pick-place' | 'guess';
 type ViewMode = '2d' | '3d';
 type BrushMode = 'single' | 'mirror4' | 'radial' | 'family';
 
 export const App: React.FC = () => {
   const [lang, setLang] = useState<LangCode>('en');
   const [screen, setScreen] = useState<ScreenTab>('campaign');
+  const [challengeSubMode, setChallengeSubMode] = useState<ChallengeSubMode>('pick-place');
   const t = TRANSLATIONS[lang];
   const [patternId, setPatternId] = useState<PatternId>('khatam-salib');
   const [settings, setSettings] = useState<PrintSettings>(DEFAULT_PRINT_SETTINGS);
   const [viewMode, setViewMode] = useState<ViewMode>('2d');
   const [selectedGlazeId, setSelectedGlazeId] = useState<string>('fez-cobalt');
+  const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [brushMode, setBrushMode] = useState<BrushMode>('mirror4');
   const [showToleranceOverlay, setShowToleranceOverlay] = useState<boolean>(true);
   const [trayColorHex, setTrayColorHex] = useState<string>('#EDE4D3');
   const [codexOpen, setCodexOpen] = useState<boolean>(false);
   const [muted, setMuted] = useState<boolean>(false);
+  const [attractor, setAttractor] = useState<AttractorConfig>(DEFAULT_ATTRACTOR_CONFIG);
 
   // Persistent Game Progress (Dirhams, XP, Unlocked Glazes, Frames, Tools, Restored Monuments)
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
@@ -351,11 +358,78 @@ export const App: React.FC = () => {
     setTileColors(next);
   };
 
+  const handleMoveAttractor = (id: string, u: number, v: number) => {
+    setAttractor((prev) => ({
+      ...prev,
+      points: prev.points.map((p) => (p.id === id ? { ...p, u, v } : p)),
+    }));
+  };
+
+  const handleAddAttractorPoint = () => {
+    if (attractor.points.length >= 3) return;
+    const presets = [
+      { u: 0.25, v: 0.25 },
+      { u: 0.78, v: 0.72 },
+      { u: 0.22, v: 0.78 },
+    ];
+    const p = presets[attractor.points.length % presets.length];
+    setAttractor((prev) => ({
+      ...prev,
+      enabled: true,
+      points: [
+        ...prev.points,
+        { id: `att-${Date.now()}`, u: p.u, v: p.v, strength: 0.9, radius: 0.42 },
+      ],
+    }));
+  };
+
+  const handleGuessReward = (dirhams: number, xp: number, isCorrect: boolean) => {
+    if (isCorrect) {
+      playCoinSound(muted);
+      setProgress((prev) => ({
+        ...prev,
+        dirhams: prev.dirhams + dirhams,
+        xp: prev.xp + xp,
+      }));
+    } else {
+      playMissSound(muted);
+    }
+  };
+
+  // Unique Pick & Place furmah piece bins (role + glaze) remaining in the active monument
+  const pickPlaceBins = useMemo(() => {
+    const map = new Map<
+      string,
+      { key: string; role: string; roleLabel: string; arabicLabel: string; glazeId: string; count: number; sample: FurmahTile }
+    >();
+    for (const tile of mosaic.tiles) {
+      if (placedTileIds.has(tile.id)) continue;
+      const gId = tileColors[tile.id] ?? tile.defaultGlazeId;
+      const key = `${tile.role}::${gId}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.count++;
+      } else {
+        map.set(key, {
+          key,
+          role: tile.role,
+          roleLabel: tile.roleLabel,
+          arabicLabel: tile.arabicLabel,
+          glazeId: gId,
+          count: 1,
+          sample: tile,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [mosaic.tiles, placedTileIds, tileColors]);
+
   const handleTileClick = (clicked: FurmahTile) => {
     if (screen === 'challenge') {
       if (placedTileIds.has(clicked.id)) return;
       const targetGlaze = tileColors[clicked.id] ?? clicked.defaultGlazeId;
-      if (selectedGlazeId === targetGlaze) {
+      const roleMatches = !selectedRole || selectedRole === clicked.role;
+      if (selectedGlazeId === targetGlaze && roleMatches) {
         const nextPlaced = new Set(placedTileIds);
         nextPlaced.add(clicked.id);
         const nextStreak = streak + 1;
@@ -376,7 +450,9 @@ export const App: React.FC = () => {
         setStreak(0);
         playMissSound(muted);
         setFeedback({
-          text: `Wrong glaze for ${clicked.roleLabel} — try ${expected?.name ?? 'another glaze'}!`,
+          text: !roleMatches
+            ? `Shape mismatch — pick ${clicked.roleLabel}`
+            : `Try ${expected?.name ?? 'another glaze'}`,
           tone: 'miss',
         });
       }
@@ -657,7 +733,7 @@ export const App: React.FC = () => {
                     onClick={handleRandomHarmonicPalette}
                   >
                     <Wand2 size={14} />
-                    Harmony
+                    {t.harmonyBtn}
                   </button>
                   <button
                     className="btn-secondary"
@@ -665,8 +741,80 @@ export const App: React.FC = () => {
                     onClick={handleResetTraditional}
                   >
                     <RotateCcw size={14} />
-                    Classic
+                    {t.classicBtn}
                   </button>
+                </div>
+
+                {/* Computational Attractor Field Controls */}
+                <h2 className="panel-section-title" style={{ marginTop: 6 }}>
+                  <span>Attractor Field</span>
+                  <span className="arabic-hint">حقل الجاذب</span>
+                </h2>
+                <div className="attractor-box">
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      className={`pill-btn ${attractor.enabled ? 'active' : ''}`}
+                      style={{ flex: 1 }}
+                      onClick={() =>
+                        setAttractor((prev) => ({ ...prev, enabled: !prev.enabled }))
+                      }
+                    >
+                      {attractor.enabled ? 'Attractor ON' : 'Enable Attractor'}
+                    </button>
+                    {attractor.enabled && attractor.points.length < 3 && (
+                      <button className="pill-btn" onClick={handleAddAttractorPoint}>
+                        + Point
+                      </button>
+                    )}
+                  </div>
+
+                  {attractor.enabled && (
+                    <>
+                      <div className="pill-group" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                        {(['gaussian', 'ripple', 'linear'] as AttractorFalloff[]).map((f) => (
+                          <button
+                            key={f}
+                            className={`pill-btn ${attractor.falloff === f ? 'active' : ''}`}
+                            onClick={() => setAttractor((prev) => ({ ...prev, falloff: f }))}
+                          >
+                            {f}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="control-row">
+                        <div className="control-header">
+                          <span className="control-label">3D Relief Amp</span>
+                          <span className="control-value">+{attractor.heightAmpMm.toFixed(1)} mm</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={7.5}
+                          step={0.3}
+                          value={attractor.heightAmpMm}
+                          onChange={(e) =>
+                            setAttractor((prev) => ({
+                              ...prev,
+                              heightAmpMm: parseFloat(e.target.value),
+                            }))
+                          }
+                        />
+                      </div>
+
+                      <button
+                        className={`pill-btn ${attractor.colorInfluence ? 'active' : ''}`}
+                        onClick={() =>
+                          setAttractor((prev) => ({
+                            ...prev,
+                            colorInfluence: !prev.colorInfluence,
+                          }))
+                        }
+                      >
+                        {attractor.colorInfluence ? 'Chromatic Gradient ON' : 'Chromatic Gradient OFF'}
+                      </button>
+                    </>
+                  )}
                 </div>
               </>
             )}
@@ -692,12 +840,32 @@ export const App: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <button className="btn-secondary" onClick={() => setScreen('campaign')}>
-                  <Landmark size={13} />
-                  Switch Monument
-                </button>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <div className="view-toggle">
+                    <button
+                      className={`view-btn ${challengeSubMode === 'pick-place' ? 'active' : ''}`}
+                      onClick={() => setChallengeSubMode('pick-place')}
+                    >
+                      Pick &amp; Place
+                    </button>
+                    <button
+                      className={`view-btn ${challengeSubMode === 'guess' ? 'active' : ''}`}
+                      onClick={() => setChallengeSubMode('guess')}
+                    >
+                      Guess Pattern
+                    </button>
+                  </div>
+                  <button className="btn-secondary" onClick={() => setScreen('campaign')}>
+                    <Landmark size={13} />
+                  </button>
+                </div>
               </div>
             )}
+
+            {screen === 'challenge' && challengeSubMode === 'guess' ? (
+              <GuessPatternGame onReward={handleGuessReward} />
+            ) : (
+              <>
 
             <div className="stage-toolbar">
               <div>
@@ -863,6 +1031,47 @@ export const App: React.FC = () => {
               </div>
             )}
 
+            {/* Pick & Place Furmah Tray (in Maâlem Game) */}
+            {screen === 'challenge' && viewMode === '2d' && pickPlaceBins.length > 0 && (
+              <div className="pick-tray">
+                <span className="pick-tray-label">PICK FURMAH:</span>
+                {pickPlaceBins.map((bin) => {
+                  const glaze = availableGlazes.find((g) => g.id === bin.glazeId) ?? availableGlazes[0];
+                  const bBox = polygonBounds(bin.sample.polygon);
+                  const active =
+                    selectedGlazeId === bin.glazeId &&
+                    (selectedRole === null || selectedRole === bin.role);
+                  return (
+                    <button
+                      key={bin.key}
+                      className={`furmah-pick-card ${active ? 'active' : ''}`}
+                      onClick={() => {
+                        setSelectedGlazeId(bin.glazeId);
+                        setSelectedRole(bin.role);
+                      }}
+                    >
+                      <svg
+                        width="28"
+                        height="28"
+                        viewBox={`${bBox.minX - 1} ${bBox.minY - 1} ${bBox.width + 2} ${bBox.height + 2}`}
+                      >
+                        <path
+                          d={polygonToSvgPath(bin.sample.polygon)}
+                          fill={glaze.hex}
+                          stroke="#e5c687"
+                          strokeWidth={0.8}
+                        />
+                      </svg>
+                      <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
+                        <div style={{ fontSize: '0.73rem', fontWeight: 700 }}>{bin.roleLabel}</div>
+                        <div style={{ fontSize: '0.66rem', color: '#e5c687' }}>×{bin.count}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {viewMode === '2d' ? (
               <Canvas2D
                 mosaic={mosaic}
@@ -875,6 +1084,8 @@ export const App: React.FC = () => {
                 onTileClick={handleTileClick}
                 trayColorHex={trayColorHex}
                 allGlazes={availableGlazes}
+                attractor={screen === 'atelier' ? attractor : undefined}
+                onMoveAttractor={handleMoveAttractor}
               />
             ) : (
               <Preview3D
@@ -884,7 +1095,10 @@ export const App: React.FC = () => {
                 trayColorHex={trayColorHex}
                 onTrayColorChange={setTrayColorHex}
                 allGlazes={availableGlazes}
+                attractor={screen === 'atelier' ? attractor : undefined}
               />
+            )}
+              </>
             )}
           </section>
 
@@ -896,6 +1110,7 @@ export const App: React.FC = () => {
             onSettingsChange={handleSettingsChange}
             allGlazes={availableGlazes}
             onExportBonus={handleExportBonus}
+            attractor={screen === 'atelier' ? attractor : undefined}
           />
         </main>
       )}

@@ -72,7 +72,8 @@ export function buildTileSolid(
   settings: PrintSettings,
   offsetX = 0,
   offsetY = 0,
-  offsetZ = 0
+  offsetZ = 0,
+  extraHeightMm = 0
 ): Triangle[] {
   const mainPoly = getTilePrintPolygon(tile, settings);
   if (!mainPoly || mainPoly.length < 3) return [];
@@ -80,7 +81,7 @@ export function buildTileSolid(
   const shift = (poly: Vec2[]) => poly.map((p) => ({ x: p.x + offsetX, y: p.y + offsetY }));
   const shiftedMain = shift(mainPoly);
 
-  const h = Math.max(1.4, settings.tileHeightMm);
+  const h = Math.max(1.4, settings.tileHeightMm + extraHeightMm);
   const efHeight = settings.elephantFootMm > 0.01 ? Math.min(0.45, h * 0.18) : 0;
   const topBevH = settings.topBevelMm > 0.01 ? Math.min(settings.topBevelHeightMm, h * 0.32) : 0;
 
@@ -279,7 +280,8 @@ export function buildBackingTraySolid(
  */
 export function buildTilePlateSolid(
   tiles: FurmahTile[],
-  settings: PrintSettings
+  settings: PrintSettings,
+  extraHeights?: Record<string, number>
 ): Triangle[] {
   const tris: Triangle[] = [];
   const gap = Math.max(1.5, settings.plateSpacingMm);
@@ -301,7 +303,8 @@ export function buildTilePlateSolid(
 
     const ox = cursorX - bounds.minX;
     const oy = cursorY - bounds.minY;
-    const tileTris = buildTileSolid(tile, settings, ox, oy, 0);
+    const extraH = extraHeights?.[tile.id] ?? 0;
+    const tileTris = buildTileSolid(tile, settings, ox, oy, 0, extraH);
     for (const t of tileTris) tris.push(t);
 
     cursorX += bounds.width + gap;

@@ -8,6 +8,7 @@ import {
   Triangle,
 } from '../geometry/types';
 import { buildBackingTraySolid, buildTileSolid } from '../geometry/stlBuilder';
+import { AttractorConfig, evaluateTileAttractor } from '../geometry/attractor';
 
 interface Preview3DProps {
   mosaic: MosaicGeometry;
@@ -16,6 +17,7 @@ interface Preview3DProps {
   trayColorHex: string;
   onTrayColorChange: (hex: string) => void;
   allGlazes?: MoroccanGlaze[];
+  attractor?: AttractorConfig;
 }
 
 function trianglesToGeometry(tris: Triangle[]): THREE.BufferGeometry {
@@ -52,6 +54,7 @@ export const Preview3D: React.FC<Preview3DProps> = ({
   trayColorHex,
   onTrayColorChange,
   allGlazes = MOROCCAN_GLAZES,
+  attractor,
 }) => {
   const glazeMap = new Map(allGlazes.map((g) => [g.id, g]));
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -140,8 +143,12 @@ export const Preview3D: React.FC<Preview3DProps> = ({
     const b = settings.frameBorderMm;
 
     for (const tile of mosaic.tiles) {
-      const glazeId = tileColors[tile.id] ?? tile.defaultGlazeId;
-      const tris = buildTileSolid(tile, settings, b, b, 0);
+      const att = attractor
+        ? evaluateTileAttractor(tile, mosaic.innerWidthMm, mosaic.innerHeightMm, attractor)
+        : null;
+      const glazeId = att?.gradientGlazeId || tileColors[tile.id] || tile.defaultGlazeId;
+      const extraH = att?.extraHeightMm ?? 0;
+      const tris = buildTileSolid(tile, settings, b, b, 0, extraH);
       const list = byGlaze.get(glazeId) ?? [];
       for (const t of tris) list.push(t);
       byGlaze.set(glazeId, list);
@@ -244,7 +251,7 @@ export const Preview3D: React.FC<Preview3DProps> = ({
       disposableMats.forEach((m) => m.dispose());
       renderer.dispose();
     };
-  }, [mosaic, settings, tileColors, trayColorHex]);
+  }, [mosaic, settings, tileColors, trayColorHex, attractor]);
 
   return (
     <div className="canvas-viewport">

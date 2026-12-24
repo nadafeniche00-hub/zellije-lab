@@ -6,8 +6,13 @@ import {
   MosaicGeometry,
   PrintSettings,
 } from '../geometry/types';
-import { polygonToSvgPath } from '../geometry/polygonOps';
+import { insetPolygon, polygonToSvgPath } from '../geometry/polygonOps';
 import { getTilePrintPolygon, getTrayPocketPolygon } from '../geometry/stlBuilder';
+import {
+  AttractorConfig,
+  attractorPointToMm,
+  evaluateTileAttractor,
+} from '../geometry/attractor';
 
 interface Canvas2DProps {
   mosaic: MosaicGeometry;
@@ -21,6 +26,8 @@ interface Canvas2DProps {
   onTileClick: (tile: FurmahTile) => void;
   trayColorHex: string;
   allGlazes?: MoroccanGlaze[];
+  attractor?: AttractorConfig;
+  onMoveAttractor?: (id: string, u: number, v: number) => void;
 }
 
 export const Canvas2D: React.FC<Canvas2DProps> = ({
@@ -34,10 +41,14 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   onTileClick,
   trayColorHex,
   allGlazes = MOROCCAN_GLAZES,
+  attractor,
+  onMoveAttractor,
 }) => {
   const glazeMap = useMemo(() => new Map(allGlazes.map((g) => [g.id, g])), [allGlazes]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [isPointerDown, setIsPointerDown] = useState(false);
+  const [draggingAttrId, setDraggingAttrId] = useState<string | null>(null);
+  const svgRef = React.useRef<SVGSVGElement | null>(null);
 
   const b = settings.frameBorderMm;
   const viewW = mosaic.outerWidthMm;
@@ -46,30 +57,59 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   const renderedTiles = useMemo(() => {
     return mosaic.tiles.map((tile) => {
       const pocketPoly = getTrayPocketPolygon(tile, settings) ?? tile.polygon;
-      const printPoly = getTilePrintPolygon(tile, settings) ?? pocketPoly;
+      let printPoly = getTilePrintPolygon(tile, settings) ?? pocketPoly;
+      const att = attractor
+        ? evaluateTileAttractor(tile, mosaic.innerWidthMm, mosaic.innerHeightMm, attractor)
+        : null;
+      if (att && att.extraInsetMm > 0.02) {
+        printPoly = insetPolygon(printPoly, att.extraInsetMm) ?? printPoly;
+      }
       return {
         tile,
         pocketPath: polygonToSvgPath(pocketPoly),
         printPath: polygonToSvgPath(printPoly),
+        attGlazeId: att?.gradientGlazeId ?? null,
+        attField: att?.field ?? 0,
       };
     });
-  }, [mosaic, settings]);
+  }, [mosaic, settings, attractor]);
+
+  const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!draggingAttrId || !onMoveAttractor || !svgRef.current) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    const vbW = viewW + 8;
+    const vbH = viewH + 8;
+    const scale = Math.min(rect.width / vbW, rect.height / vbH);
+    const offX = (rect.width - vbW * scale) * 0.5;
+    const offY = (rect.height - vbH * scale) * 0.5;
+    const svgX = (e.clientX - rect.left - offX) / scale - 4;
+    const svgY = (e.clientY - rect.top - offY) / scale - 4;
+    const u = Math.max(0.02, Math.min(0.98, (svgX - b) / mosaic.innerWidthMm));
+    const v = Math.max(0.02, Math.min(0.98, (svgY - b) / mosaic.innerHeightMm));
+    onMoveAttractor(draggingAttrId, u, v);
+  };
 
   const hoveredTile = hoveredId ? mosaic.tiles.find((t) => t.id === hoveredId) : null;
 
   return (
     <div
       className="canvas-viewport"
-      onPointerUp={() => setIsPointerDown(false)}
+      onPointerUp={() => {
+        setIsPointerDown(false);
+        setDraggingAttrId(null);
+      }}
       onPointerLeave={() => {
         setIsPointerDown(false);
+        setDraggingAttrId(null);
         setHoveredId(null);
       }}
     >
       <svg
+        ref={svgRef}
         className="canvas-svg"
         viewBox={`-4 -4 ${viewW + 8} ${viewH + 8}`}
         preserveAspectRatio="xMidYMid meet"
+        onPointerMove={handleSvgPointerMove}
       >
         <defs>
           <filter id="tile-shadow" x="-10%" y="-10%" width="120%" height="120%">
@@ -118,8 +158,9 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             fill={trayColorHex}
           />
 
-          {renderedTiles.map(({ tile, pocketPath, printPath }) => {
-            const targetGlazeId = tileColors[tile.id] ?? tile.defaultGlazeId;
+          {renderedTiles.map(({ tile, pocketPath, printPath, attGlazeId }) => {
+            const targetGlazeId =
+              (mode === 'atelier' && attGlazeId) || tileColors[tile.id] || tile.defaultGlazeId;
             const glaze = glazeMap.get(targetGlazeId) ?? MOROCCAN_GLAZES[0];
             const isPlaced = mode === 'atelier' || placedTileIds.has(tile.id);
             const isHovered = hoveredId === tile.id;
@@ -177,6 +218,45 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
               </g>
             );
           })}
+
+          {/* Interactive Computational Attractor Compass Handles */}
+          {mode === 'atelier' &&
+            attractor?.enabled &&
+            attractor.points.map((pt) => {
+              const pos = attractorPointToMm(pt, mosaic.innerWidthMm, mosaic.innerHeightMm);
+              const rMm = pt.radius * Math.min(mosaic.innerWidthMm, mosaic.innerHeightMm) * 0.55;
+              return (
+                <g
+                  key={pt.id}
+                  style={{ cursor: 'grab' }}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setDraggingAttrId(pt.id);
+                  }}
+                >
+                  <circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r={rMm}
+                    fill="none"
+                    stroke="#e5c687"
+                    strokeWidth={0.7}
+                    strokeDasharray="2.4 1.8"
+                    opacity={0.85}
+                    pointerEvents="none"
+                  />
+                  <circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r={4.2}
+                    fill="#112538"
+                    stroke="#e5c687"
+                    strokeWidth={1.1}
+                  />
+                  <circle cx={pos.x} cy={pos.y} r={1.6} fill="#e5c687" pointerEvents="none" />
+                </g>
+              );
+            })}
         </g>
       </svg>
 
